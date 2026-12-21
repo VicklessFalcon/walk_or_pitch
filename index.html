@@ -225,7 +225,8 @@ function pickDay(n) {
   const r = rng(n * 7919 + 17), W = [], P = [];
   S.forEach((s, i) => { const c = modelCall(s); if (Math.abs(c.dw) > 0.5) (c.walk ? W : P).push(i); });
   const take = (arr, k) => { const a = arr.slice(), out = []; while (out.length < k && a.length) out.push(a.splice(Math.floor(r() * a.length), 1)[0]); return out; };
-  const pick = take(W, 2).concat(take(P, 3));
+  const nw = 1 + Math.floor(r() * 4); // 1 to 4 walk spots, never all five the same
+  const pick = take(W, nw).concat(take(P, 5 - nw));
   for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
   return pick;
 }
