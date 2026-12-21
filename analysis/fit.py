@@ -21,23 +21,54 @@ def feats(df):
     for s in range(7): cols[f'st_{s}']=(df.stadium_id==s).astype(float)
     for t in ['top','good','mixed','newer']: cols[f't_{t}']=(df.tier==t).astype(float)
     cols['chem1']=(df.chem==1).astype(float); cols['chem2']=(df.chem>=2).astype(float)
-    cols['lwe']=df.lwe.astype(float); cols['diff']=df['diff'].astype(float)
+    cols['lwe']=df.lwe.astype(float); cols['diff']=df['diff'].astype(float); cols['skill']=df.skill.astype(float)
     return pd.DataFrame(cols)
 out={'next':NEXT+['Other'],'stadiums':['Mario Stadium','Bowser Castle','Wario Palace','Yoshi Park','Peach Garden','DK Jungle','Toy Field']}
 for w,name in [(1,'walk'),(0,'pitch')]:
     df=D[D.walk==w]; X=feats(df)
     r=Ridge(alpha=3).fit(X.values,df.rte.values)
-    l=LogisticRegression(C=0.5,max_iter=4000).fit(X.values,df.won.values)
-    out[name]={'cols':list(X.columns),'runs_b':r.coef_.round(5).tolist(),'runs_a':round(float(r.intercept_),5),'win_b':l.coef_[0].round(5).tolist(),'win_a':round(float(l.intercept_[0]),5),'n':int(len(df))}
+    out[name]={'cols':list(X.columns),'runs_b':r.coef_.round(5).tolist(),'runs_a':round(float(r.intercept_),5),'n':int(len(df))}
+# Win chance (Dec 21, v3): from RUNS, not a separate win regression. Fitted win models (separate or joint) gave walks
+# win swings far bigger than their run cost (e.g. down 6 in the 2nd: walk 15.6% vs pitch 4.0%), because the pitchers who
+# walk Bowser while way ahead tend to face stronger opponents (+100 Glicko on average) and similar selection.
+# Now: for each branch take the real distribution of rest-of-inning runs at those outs x bases (keeps the variance:
+# a loaded walk never scores 0), shift it to the model's expected runs, and score each outcome with the win-expectancy
+# table at the end of the half-inning (walk-offs and game-ending halves handled).
+K=7  # 0..6+ runs
+out['dist']={}
+for w,name in [(1,'walk'),(0,'pitch')]:
+    dd={}
+    for (o,b),g in D[D.walk==w].groupby(['outs','bases']):
+        p=np.bincount(g.rte.clip(upper=K-1).astype(int),minlength=K)+0.5
+        p=p/p.sum(); dd[f"{o}|{b}"]={'p':p.round(4).tolist(),'m':round(float((p*np.arange(K)).sum()),4)}
+    out['dist'][name]=dd
 # WE table for baseline lookup in page
 out['we']={f"{r.inn}|{r.half_inning}|{r.diff}|{r.outs}|{r.bases}":round(float(r.we),4) for r in W.itertuples()}
 json.dump(out,open(F+'site_model.json','w'))
-# situational table: average over real PAs of predicted (walk - pitch) using every PA's own features
-X=feats(D)
+# situational table: average over real PAs of predicted (walk - pitch), runs at the PA's features, skill gap 0 like the page
+WE=out['we']
+def we_b(inn,half,d):
+    # Bowser team's win chance at the end of his half-inning with lead d
+    d=max(-6,min(6,d))
+    if inn>=9 and half==1: return 1.0 if d>0 else 0.0 if d<0 else 1-WE.get(f"9|0|0|0|0",0.5)
+    if inn>=9 and half==0 and d<0: return 0.0
+    ni,nh=(inn,1) if half==0 else (min(inn+1,9),0)
+    return 1-WE.get(f"{ni}|{nh}|{-d}|0|0",0.5)
+def win_from(inn,half,diff,outs,bases,name,mean):
+    # real run spread at these outs x bases, nudged one run at a time to the model's expected runs
+    q=out['dist'][name][f"{outs}|{bases}"]; p=q['p']; t=mean-q['m']
+    v=[we_b(inn,half,diff+k) for k in range(-1,K+1)]  # v[k+1] = win if k runs score
+    base=sum(p[k]*v[k+1] for k in range(K))
+    if t>=0: adj=t*sum(p[k]*(v[k+2]-v[k+1]) for k in range(K))
+    else: adj=-t*sum(p[k]*(v[k]-v[k+1]) for k in range(1,K))/max(1e-6,1-p[0])
+    return min(0.999,max(0.001,base+adj))
+X=feats(D.assign(skill=0.0))
 def pred(name,X):
     m=out[name]; Xv=X[m['cols']].values
-    return Xv@np.array(m['runs_b'])+m['runs_a'], 1/(1+np.exp(-(Xv@np.array(m['win_b'])+m['win_a'])))
-rw,ww=pred('walk',X); rp,wp=pred('pitch',X)
+    return np.maximum(0,Xv@np.array(m['runs_b'])+m['runs_a'])
+rw=pred('walk',X); rp=pred('pitch',X)
+ww=np.array([win_from(r.inn,r.half_inning,r.diff,r.outs,r.bases,'walk',m) for r,m in zip(D.itertuples(),rw)])
+wp=np.array([win_from(r.inn,r.half_inning,r.diff,r.outs,r.bases,'pitch',m) for r,m in zip(D.itertuples(),rp)])
 D['d_runs']=rw-rp; D['d_win']=(ww-wp)*100
 D['first_open']=np.where(D.bases%2==0,'1st open','1st taken')
 t=D.groupby(['outs','bases']).agg(PA=('d_runs','size'),walked=('walk','mean'),runs=('d_runs','mean'),win=('d_win','mean')).round(3)

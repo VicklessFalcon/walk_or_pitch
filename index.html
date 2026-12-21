@@ -155,13 +155,13 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 <ul class="notes">
 <li>Walk = walking him on purpose: a beaning (97%, mostly first pitch) or four straight balls. Pitch = trying to get him out. When pitched to he makes an out 56% of the time and homers 19%. With the bases loaded it's 51% outs and 22% grand slams, and walking him there gives up 0.3 to 0.6 more runs even in the raw numbers.</li>
 <li>Models are fit separately for each choice on real Superstars Off ranked and tourney games (2023–2026, 1.9.x fix applied). Skill uses lifetime Glicko. The best call is decided by win chance. The runs numbers are steadier, because pitchers who walk a lot may also be behind in other ways.</li>
-<li>Across real spots, walking is better in about 1 in 5 by runs. Mostly that's two outs with 1st base open and a runner in scoring position, or a weak hitter next (Boo, King Boo). It's worst with the bases loaded or a Bro on deck.</li>
+<li>Across real spots, walking is better in about 1 in 5. Mostly that's two outs with 1st base open and a runner in scoring position, or a weak hitter next (Boo, King Boo). It's worst with the bases loaded or a Bro on deck.</li>
 <li>Fan-made and free. Game data comes from the Project Rio community's public stats database; no player names are stored on this page. Character portraits are from Mario Superstar Baseball (Nintendo). Not affiliated with Nintendo or Project Rio. <a href="https://github.com/VicklessFalcon/walk_or_pitch">Source on GitHub</a>.</li>
 </ul>
 </main>
 <script>
 {
-const VER = '20261221b'; // bump when data files change so browsers don't use old copies
+const VER = '20261221d'; // bump when data files change so browsers don't use old copies
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
@@ -177,14 +177,32 @@ function feats(x) {
   for (const t of ['top','good','mixed','newer']) f[`t_${t}`] = +(x.tier === t);
   f.capt = x.capt ? 1 : 0;
   f.chem1 = +(x.chem === 1); f.chem2 = +(x.chem >= 2);
-  const we = M.we[`${x.inn}|${x.half}|${x.diff}|${x.outs}|${x.bases}`] ?? 0.5; f.lwe = Math.log(we / (1 - we)); f.diff = x.diff;
+  const we = M.we[`${x.inn}|${x.half}|${x.diff}|${x.outs}|${x.bases}`] ?? 0.5; f.lwe = Math.log(we / (1 - we)); f.diff = x.diff; f.skill = 0;
   return f;
+}
+// Win chance comes from the runs model (Dec 21 v3): take the real spread of rest-of-inning runs for this choice at these
+// outs and bases, nudge it to the model's expected runs, and score each outcome with the win-expectancy table at the end
+// of the half-inning (walk-offs and game-ending halves handled).
+function weEnd(x, d) {
+  d = Math.max(-6, Math.min(6, d)); const W = (k) => M.we[k] ?? 0.5;
+  if (x.inn >= 9 && x.half === 1) return d > 0 ? 1 : d < 0 ? 0 : 1 - W('9|0|0|0|0');
+  if (x.inn >= 9 && x.half === 0 && d < 0) return 0;
+  const ni = x.half === 0 ? x.inn : Math.min(x.inn + 1, 9), nh = x.half === 0 ? 1 : 0;
+  return 1 - W(`${ni}|${nh}|${-d}|0|0`);
+}
+function winFrom(x, k, mean) {
+  const q = M.dist[k][`${x.outs}|${x.bases}`], p = q.p, K = p.length, t = mean - q.m;
+  const v = []; for (let r = -1; r <= K; r++) v.push(weEnd(x, x.diff + r));
+  let base = 0, adj = 0; for (let r = 0; r < K; r++) base += p[r] * v[r + 1];
+  if (t >= 0) { for (let r = 0; r < K; r++) adj += p[r] * (v[r + 2] - v[r + 1]); adj *= t; }
+  else { for (let r = 1; r < K; r++) adj += p[r] * (v[r] - v[r + 1]); adj *= -t / Math.max(1e-6, 1 - p[0]); }
+  return Math.min(0.999, Math.max(0.001, base + adj));
 }
 function pred(x) {
   const f = feats(x), r = {};
-  for (const k of ['walk', 'pitch']) { const m = M[k]; let a = m.runs_a, b = m.win_a;
-    m.cols.forEach((c, i) => { a += m.runs_b[i] * f[c]; b += m.win_b[i] * f[c]; });
-    r[k] = { runs: Math.max(0, a), win: 1 / (1 + Math.exp(-b)) }; }
+  for (const k of ['walk', 'pitch']) { const m = M[k]; let a = m.runs_a;
+    m.cols.forEach((c, i) => { a += m.runs_b[i] * (f[c] ?? 0); });
+    a = Math.max(0, a); r[k] = { runs: a, win: winFrom(x, k, a) }; }
   return r;
 }
 function cur() {
@@ -261,7 +279,7 @@ function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.im
 function toX(s) { return { capt: s.capt, inn: s.inn, half: s.half_inning, diff: s.diff, outs: s.outs, bases: s.bases, chem: s.chem, nx: s.nx, st: s.stadium_id, tier: s.tier }; }
 function modelCall(s) { const p = pred(toX(s)); const dw = (p.walk.win - p.pitch.win) * 100; return { p, dw, walk: dw < 0 }; }
 let D = null, POOL = null;
-const LEVEL = dw => Math.abs(dw) > 5 ? 'Easy' : Math.abs(dw) > 2 ? 'Medium' : Math.abs(dw) > 0.5 ? 'Hard' : 'Toss-up';
+const LEVEL = dw => Math.abs(dw) > 3 ? 'Easy' : Math.abs(dw) > 1.5 ? 'Medium' : Math.abs(dw) > 0.5 ? 'Hard' : 'Toss-up';
 function pools() { if (POOL) return POOL; POOL = { Easy: { w: [], p: [] }, Medium: { w: [], p: [] }, Hard: { w: [], p: [] }, 'Toss-up': { w: [], p: [] } };
   POOL.Extreme = { w: [], p: [] };
   S.forEach((s, i) => { const c = modelCall(s); POOL[LEVEL(c.dw)][c.walk ? 'w' : 'p'].push(i);
