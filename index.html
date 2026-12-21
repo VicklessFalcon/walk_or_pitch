@@ -65,7 +65,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 <body>
 <header class="band"><div class="wrap">
 <h1 class="ttl"><img src="img/chars/bowser.png" alt="" width="52" height="60">Walk or pitch to Bowser?</h1>
-<p class="lead">Superstars Off Bowser, 99,000 real plate appearances (captain and non-captain pooled). Play today's five real spots, set up your own situation in the calculator, or keep guessing in Unlimited Play.</p>
+<p class="lead">Superstars Off Bowser, 99,000 real plate appearances (captain and non-captain pooled). Play today's seven real spots, set up your own situation in the calculator, or keep guessing in Unlimited Play.</p>
 <div class="tabs" role="tablist">
 <button role="tab" id="tDaily" aria-selected="true">Daily Play</button>
 <button role="tab" id="tCalc" aria-selected="false">Calculator</button>
@@ -77,7 +77,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 <div class="grid">
 <div>
 <h2 id="dTitle">Daily Play</h2>
-<p class="mut" id="dSub">Five real Bowser spots, the same for everyone today. Walk him or pitch to him? You score a point when you match the model's best call.</p>
+<p class="mut" id="dSub">Seven real Bowser spots, the same for everyone today. Walk him or pitch to him? You score a point when you match the model's best call.</p>
 <div id="dPlay">
 <p class="mut" id="dStep"></p>
 <div class="sit" id="dSit"></div>
@@ -260,13 +260,17 @@ let D = null;
 function pickDay(n) {
   const r = rng(n * 7919 + 17), W = [], P = [];
   S.forEach((s, i) => { const c = modelCall(s); if (Math.abs(c.dw) > 0.5) (c.walk ? W : P).push(i); });
-  const take = (arr, k) => { const a = arr.slice(), out = []; while (out.length < k && a.length) out.push(a.splice(Math.floor(r() * a.length), 1)[0]); return out; };
-  const nw = 1 + Math.floor(r() * 4); // 1 to 4 walk spots, never all five the same
-  const pick = take(W, nw).concat(take(P, 5 - nw));
+  const N = 7, nw = 1 + Math.floor(r() * (N - 1)); // 1 to 6 walk spots, never all seven the same
+  const inn = {}, pick = [];
+  const take = (arr, k) => { let got = 0, tries = 0;
+    while (got < k && tries++ < 5000) { const i = arr[Math.floor(r() * arr.length)], c = S[i].inn;
+      if (pick.includes(i) || (inn[c] || 0) >= 2) continue; // at most 2 spots from the same inning
+      inn[c] = (inn[c] || 0) + 1; pick.push(i); got++; } };
+  take(W, nw); take(P, N - nw);
   for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
   return pick;
 }
-const KEY = n => `wopb-daily-${n}`;
+const KEY = n => `wopb-daily7-${n}`;
 function load(n) { try { return JSON.parse(localStorage.getItem(KEY(n))) || []; } catch { return []; } }
 function save(n, a) { try { localStorage.setItem(KEY(n), JSON.stringify(a)); } catch {} }
 function startDaily() {
@@ -293,7 +297,7 @@ function dailyPick(w) {
   if (D.picks.length >= D.idx.length) { $('dNext').textContent = 'See my score'; } else { $('dNext').textContent = 'Next spot'; }
   $('dNext').hidden = false;
 }
-function streak() { let n = today(), k = 0; while (load(n).length >= 5) { k++; n--; } return k; }
+function streak() { let n = today(), k = 0; while (load(n).length >= 7) { k++; n--; } return k; }
 function finishDaily() {
   const sc = D.picks.reduce((a, b) => a + b, 0);
   $('dPlay').hidden = true; $('dNext').hidden = true; $('dDone').hidden = false; $('dBug').hidden = true;
