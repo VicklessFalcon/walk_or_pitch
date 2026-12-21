@@ -52,3 +52,12 @@ S=pd.concat([S[S.dr<0].sample(150,random_state=1),S[S.dr>=0].sample(250,random_s
 S['tier']=S.tier; S['nx']=S.nx
 json.dump(S[['capt','inn','half_inning','diff','outs','bases','chem','nx','stadium_id','tier','walk','res','rte']].astype({'stadium_id':int}).to_dict('records'),open(F+'site_situations.json','w'))
 print('situations',len(S))
+# ALL real situations (Dec 21) for Daily + Unlimited Play, compact columnar
+A=D.copy(); A['tier']=A.tier.astype(str); A['nx']=A.nx.astype(str)
+NX=sorted(A.nx.unique()); TI=['top','good','mixed','newer']
+cols=['capt','inn','half_inning','diff','outs','bases','chem','nx','stadium_id','tier','walk','res','rte']
+A['nx']=A.nx.map({n:i for i,n in enumerate(NX)}); A['tier']=A.tier.map({t:i for i,t in enumerate(TI)})
+A['rte']=A.rte.astype(int)
+out={'cols':cols,'nx':NX,'tier':TI,'rows':A[cols].astype(int).values.tolist()}
+json.dump(out,open(F+'site_spots.json','w'),separators=(',',':'))
+print('all spots',len(A))

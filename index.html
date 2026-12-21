@@ -276,8 +276,8 @@ $('dShare').addEventListener('click', () => {
 $('inn').innerHTML = [1,2,3,4,5,6,7,8,9].map(i => `<option value="${i}"${i === 7 ? ' selected' : ''}>${i === 9 ? '9+' : i}</option>`).join('');
 $('diff').innerHTML = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(d => `<option value="${d}"${d === 0 ? ' selected' : ''}>${d === 0 ? 'Tied' : d > 0 ? 'Up ' + d + (d === 6 ? '+' : '') : 'Down ' + (-d) + (d === -6 ? '+' : '')}</option>`).join('');
 document.querySelectorAll('select').forEach(s => s.addEventListener('change', show));
-Promise.all([fetch('site_model.json').then(r => r.json()), fetch('site_situations.json').then(r => r.json())]).then(([m, s]) => {
-  M = m; S = s;
+Promise.all([fetch('site_model.json').then(r => r.json()), fetch('site_spots.json').then(r => r.json())]).then(([m, s]) => {
+  M = m; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; return o; });
   $('nx').innerHTML = M.next.map(n => `<option value="${esc(n)}"${n === 'DK' ? ' selected' : ''}>${esc(nice(n))}</option>`).join('');
   $('st').innerHTML = M.stadiums.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
   show(); startDaily();
