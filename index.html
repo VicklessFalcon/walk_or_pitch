@@ -259,6 +259,7 @@ function modelCall(s) { const p = pred(toX(s)); const dw = (p.walk.win - p.pitch
 let D = null;
 function pickDay(n) {
   const r = rng(n * 7919 + 17), W = [], P = [];
+  r(); r(); r(); // warm up: first draws from nearby day seeds are too alike
   S.forEach((s, i) => { const c = modelCall(s); if (Math.abs(c.dw) > 0.5) (c.walk ? W : P).push(i); });
   const N = 7, nw = 2 + Math.floor(r() * (N - 3)); // 2 to 5 walk spots: at least 2 of each kind
   const inn = {}, pick = [];
