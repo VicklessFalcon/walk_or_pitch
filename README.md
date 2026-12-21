@@ -5,9 +5,9 @@ A Mario Superstar Baseball (Superstars Off) decision game and calculator, built 
 Play: https://vicklessfalcon.github.io/walk_or_pitch/
 
 ## Modes
-- **Daily Play**: seven real Bowser spots (at most 2 from the same inning), the same for everyone each day. Walk him or pitch to him; you score when you match the model's best call. Copy your result to share it.
+- **Daily Play**: seven real Bowser spots (2 Easy, 3 Medium, 2 Hard; at most 2 from the same inning), the same for everyone each day. Walk him or pitch to him; you score when you match the model's best call. Copy your result to share it.
 - **Calculator**: set the inning, score, outs, runners, chemistry, next hitter, stadium and skill level to see which choice gives up fewer runs and wins more.
-- **Unlimited Play**: keep guessing on random real spots.
+- **Unlimited Play**: keep guessing on random real spots, at All, Easy, Medium or Hard.
 
 ## How it works
 - Walk = walking him on purpose: a beaning (mostly first pitch) or four straight balls. Pitch = everything else.
