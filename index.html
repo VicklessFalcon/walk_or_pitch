@@ -161,12 +161,12 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </main>
 <script>
 {
-const VER = '20261221d'; // bump when data files change so browsers don't use old copies
+const VER = '20261221e'; // bump when data files change so browsers don't use old copies
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
 const TIER = {top:'Both players are top level (1700+ rating)',good:'Both players are good (1500+ rating)',mixed:'The two players are different skill levels',newer:'At least one player is newer (under 1400 rating)'};
-let M = null, S = [];
+let M = null, M1 = null, S = []; // M1 = the model Daily #1 was shared with (kept so #1 never changes)
 const bases = { b1: false, b2: false, b3: false };
 function feats(x) {
   const f = {};
@@ -190,19 +190,20 @@ function weEnd(x, d) {
   const ni = x.half === 0 ? x.inn : Math.min(x.inn + 1, 9), nh = x.half === 0 ? 1 : 0;
   return 1 - W(`${ni}|${nh}|${-d}|0|0`);
 }
-function winFrom(x, k, mean) {
-  const q = M.dist[k][`${x.outs}|${x.bases}`], p = q.p, K = p.length, t = mean - q.m;
+function winFrom(x, k, mean, Mx = M) {
+  const q = Mx.dist[k][`${x.outs}|${x.bases}`], p = q.p, K = p.length, t = mean - q.m;
   const v = []; for (let r = -1; r <= K; r++) v.push(weEnd(x, x.diff + r));
   let base = 0, adj = 0; for (let r = 0; r < K; r++) base += p[r] * v[r + 1];
   if (t >= 0) { for (let r = 0; r < K; r++) adj += p[r] * (v[r + 2] - v[r + 1]); adj *= t; }
   else { for (let r = 1; r < K; r++) adj += p[r] * (v[r] - v[r + 1]); adj *= -t / Math.max(1e-6, 1 - p[0]); }
   return Math.min(0.999, Math.max(0.001, base + adj));
 }
-function pred(x) {
+function pred(x, Mx = M) {
   const f = feats(x), r = {};
-  for (const k of ['walk', 'pitch']) { const m = M[k]; let a = m.runs_a;
-    m.cols.forEach((c, i) => { a += m.runs_b[i] * (f[c] ?? 0); });
-    a = Math.max(0, a); r[k] = { runs: a, win: winFrom(x, k, a) }; }
+  for (const k of ['walk', 'pitch']) { const m = Mx[k]; let a = m.runs_a, b = m.win_a;
+    m.cols.forEach((c, i) => { a += m.runs_b[i] * (f[c] ?? 0); if (m.win_b) b += m.win_b[i] * (f[c] ?? 0); });
+    a = Math.max(0, a); // old (Daily #1) model has its own fitted win chance; the current one builds it from runs
+    r[k] = { runs: a, win: m.win_b ? 1 / (1 + Math.exp(-b)) : winFrom(x, k, a, Mx) }; }
   return r;
 }
 function cur() {
@@ -277,7 +278,7 @@ const DAY0 = Date.UTC(2026, 11, 21);
 function today() { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAY0) / 864e5) + 1; }
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function toX(s) { return { capt: s.capt, inn: s.inn, half: s.half_inning, diff: s.diff, outs: s.outs, bases: s.bases, chem: s.chem, nx: s.nx, st: s.stadium_id, tier: s.tier }; }
-function modelCall(s) { const p = pred(toX(s)); const dw = (p.walk.win - p.pitch.win) * 100; return { p, dw, walk: dw < 0 }; }
+function modelCall(s, Mx = M) { const p = pred(toX(s), Mx); const dw = (p.walk.win - p.pitch.win) * 100; return { p, dw, walk: dw < 0 }; }
 let D = null, POOL = null;
 const LEVEL = dw => Math.abs(dw) > 3 ? 'Easy' : Math.abs(dw) > 1.5 ? 'Medium' : Math.abs(dw) > 0.5 ? 'Hard' : 'Toss-up';
 function pools() { if (POOL) return POOL; POOL = { Easy: { w: [], p: [] }, Medium: { w: [], p: [] }, Hard: { w: [], p: [] }, 'Toss-up': { w: [], p: [] } };
@@ -286,7 +287,11 @@ function pools() { if (POOL) return POOL; POOL = { Easy: { w: [], p: [] }, Mediu
     // Extreme: 7th inning or later, within 2 runs, the real pitcher made the other call, and the model's edge is over 1 point
     if (s.inn >= 7 && Math.abs(s.diff) <= 2 && !!s.walk !== c.walk && Math.abs(c.dw) > 1) POOL.Extreme[c.walk ? 'w' : 'p'].push(i); });
   return POOL; }
+// Daily #1 went out before the Dec 21 model fix: keep its spots and answers exactly as shared
+const FROZEN = { 1: [48075, 57697, 20870, 16402, 61558, 78798, 83154] };
+const DM = n => FROZEN[n] ? M1 : M;
 function pickDay(n) {
+  if (FROZEN[n]) { D_LV = ['Easy', 'Easy', 'Medium', 'Medium', 'Hard', 'Hard', 'Extreme']; return FROZEN[n]; }
   const r = rng(n * 7919 + 17), PL = pools();
   r(); r(); r(); // warm up: first draws from nearby day seeds are too alike
   const LV = ['Easy', 'Easy', 'Medium', 'Medium', 'Hard', 'Hard', 'Extreme']; // gets harder through the day
@@ -321,7 +326,7 @@ function explain(s, c, w) {
     <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
 }
 function dailyPick(w) {
-  const s = S[D.idx[D.picks.length]], c = modelCall(s);
+  const s = S[D.idx[D.picks.length]], c = modelCall(s, DM(D.n));
   D.picks.push(c.walk === w ? 1 : 0); save(D.n, D.picks);
   $('dRes').innerHTML = explain(s, c, w); bow('dImg', c.walk === w); $('dW').disabled = $('dP').disabled = true;
   if (D.picks.length >= D.idx.length) { $('dNext').textContent = 'See my score'; } else { $('dNext').textContent = 'Next spot'; }
@@ -349,8 +354,8 @@ $('dShare').addEventListener('click', () => {
 $('inn').innerHTML = [1,2,3,4,5,6,7,8,9].map(i => `<option value="${i}"${i === 7 ? ' selected' : ''}>${i === 9 ? '9+' : i}</option>`).join('');
 $('diff').innerHTML = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(d => `<option value="${d}"${d === 0 ? ' selected' : ''}>${d === 0 ? 'Tied' : d > 0 ? 'Up ' + d + (d === 6 ? '+' : '') : 'Down ' + (-d) + (d === -6 ? '+' : '')}</option>`).join('');
 document.querySelectorAll('select').forEach(s => s.addEventListener('change', show));
-Promise.all([fetch('site_model.json?v=' + VER).then(r => r.json()), fetch('site_spots.json?v=' + VER).then(r => r.json())]).then(([m, s]) => {
-  M = m; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; o.run = [o.c1, o.c2, o.c3].map(i => i >= 0 ? s.chars[i] : null); return o; });
+Promise.all([fetch('site_model.json?v=' + VER).then(r => r.json()), fetch('site_spots.json?v=' + VER).then(r => r.json()), fetch('site_model_day1.json?v=' + VER).then(r => r.json())]).then(([m, s, m1]) => {
+  M = m; M1 = m1; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; o.run = [o.c1, o.c2, o.c3].map(i => i >= 0 ? s.chars[i] : null); return o; });
   $('nx').innerHTML = M.next.map(n => `<option value="${esc(n)}"${n === 'DK' ? ' selected' : ''}>${esc(nice(n))}</option>`).join('');
   $('st').innerHTML = M.stadiums.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
   show(); startDaily();
