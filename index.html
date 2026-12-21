@@ -50,6 +50,9 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 .score{font-family:Outfit,sans-serif;font-size:20px}
 .mut{color:var(--mut);font-size:15px}
 .squares{font-size:28px;letter-spacing:4px;margin:4px 0}
+.bow{display:block;width:100%;max-width:360px;border-radius:12px;margin:0 0 12px;transition:filter .6s ease}
+.bow.wrong{filter:grayscale(1) brightness(.85)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:8px}.thumbs img.wrong{filter:grayscale(1) brightness(.85)}
 .notes{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;max-width:80ch;color:var(--mut);font-size:15px}
 [hidden]{display:none!important}
 </style>
@@ -78,11 +81,13 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </div>
 <div>
 <h2>Result</h2>
+<img class="bow" id="dImg" src="img/bowser.png" alt="Bowser" hidden>
 <div id="dRes" class="mut">Pick walk or pitch.</div>
 <div class="choice"><button class="alt" id="dNext" hidden>Next spot</button></div>
 <div id="dDone" hidden>
 <p class="score" id="dFinal"></p>
 <p class="squares" id="dSq"></p>
+<div class="thumbs" id="dThumbs"></div>
 <div class="choice"><button class="w" id="dShare">Copy result</button></div>
 <p class="mut" id="dCopied" aria-live="polite"></p>
 <p class="mut" id="dStats"></p>
@@ -132,6 +137,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </div>
 <div>
 <h2>Result</h2>
+<img class="bow" id="gImg" src="img/bowser.png" alt="Bowser" hidden>
 <div id="gRes" class="mut">Pick walk or pitch.</div>
 <div class="choice"><button class="alt" id="gNext" hidden>Next situation</button></div>
 </div>
@@ -194,7 +200,11 @@ function situ(s) {
   const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}` : `down ${-s.diff}`;
   return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${b.length ? 'runners on ' + b.join(' and ') : 'bases empty'}${s.chem ? ` (${s.chem} with 90+ chem)` : ''}<br>On deck: <b>${esc(nice(s.nx))}</b> · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">${esc(TIER[s.tier])}</span>`;
 }
-function newSit() { gi = Math.floor(Math.random() * S.length); $('sit').innerHTML = situ(S[gi]); $('gRes').innerHTML = 'Pick walk or pitch.'; $('gNext').hidden = true; $('gW').disabled = $('gP').disabled = false; }
+let IMG_OK = false;
+{ const t = new Image(); t.onload = () => { IMG_OK = true; }; t.src = 'img/bowser.png'; }
+function bow(id, ok) { const el = $(id); if (!IMG_OK) return; el.hidden = false; el.classList.toggle('wrong', !ok); el.alt = ok ? 'Bowser, in colour: you matched the model' : 'Bowser, in black and white: the model disagrees'; }
+function hideBow(id) { $(id).hidden = true; }
+function newSit() { gi = Math.floor(Math.random() * S.length); $('sit').innerHTML = situ(S[gi]); $('gRes').innerHTML = 'Pick walk or pitch.'; hideBow('gImg'); $('gNext').hidden = true; $('gW').disabled = $('gP').disabled = false; }
 function guess(w) {
   const s = S[gi]; const x = toX(s);
   const p = pred(x); const dw = (p.walk.win - p.pitch.win) * 100; const modelWalk = dw < 0;
@@ -204,6 +214,7 @@ function guess(w) {
   $('gRes').innerHTML = `<p class="score">${modelWalk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
     <p>Model: <b>${modelWalk ? 'walk' : 'pitch'}</b>. Bowser's team win chance ${(p.walk.win * 100).toFixed(1)}% if walked vs ${(p.pitch.win * 100).toFixed(1)}% if pitched to. Runs this inning ${p.walk.runs.toFixed(2)} vs ${p.pitch.runs.toFixed(2)}.</p>
     <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
+  bow('gImg', modelWalk === w);
   $('gNext').hidden = false; $('gW').disabled = $('gP').disabled = true;
 }
 $('gW').addEventListener('click', () => guess(true)); $('gP').addEventListener('click', () => guess(false)); $('gNext').addEventListener('click', newSit);
@@ -241,7 +252,7 @@ function startDaily() {
 function showDaily() {
   const k = D.picks.length, s = S[D.idx[k]];
   $('dStep').textContent = `Spot ${k + 1} of ${D.idx.length}`;
-  $('dSit').innerHTML = situ(s); $('dRes').innerHTML = 'Pick walk or pitch.';
+  $('dSit').innerHTML = situ(s); $('dRes').innerHTML = 'Pick walk or pitch.'; hideBow('dImg');
   $('dNext').hidden = true; $('dW').disabled = $('dP').disabled = false; $('dPlay').hidden = false; $('dDone').hidden = true;
 }
 function explain(s, c, w) {
@@ -253,7 +264,7 @@ function explain(s, c, w) {
 function dailyPick(w) {
   const s = S[D.idx[D.picks.length]], c = modelCall(s);
   D.picks.push(c.walk === w ? 1 : 0); save(D.n, D.picks);
-  $('dRes').innerHTML = explain(s, c, w); $('dW').disabled = $('dP').disabled = true;
+  $('dRes').innerHTML = explain(s, c, w); bow('dImg', c.walk === w); $('dW').disabled = $('dP').disabled = true;
   if (D.picks.length >= D.idx.length) { $('dNext').textContent = 'See my score'; } else { $('dNext').textContent = 'Next spot'; }
   $('dNext').hidden = false;
 }
@@ -261,7 +272,8 @@ function streak() { let n = today(), k = 0; while (load(n).length >= 5) { k++; n
 function finishDaily() {
   const sc = D.picks.reduce((a, b) => a + b, 0);
   $('dPlay').hidden = true; $('dNext').hidden = true; $('dDone').hidden = false;
-  $('dRes').innerHTML = '';
+  $('dRes').innerHTML = ''; hideBow('dImg');
+  $('dThumbs').innerHTML = IMG_OK ? D.picks.map(p => `<img src="img/bowser.png" alt=""${p ? '' : ' class="wrong"'}>`).join('') : '';
   $('dFinal').textContent = `You matched the model on ${sc} of ${D.picks.length}.`;
   $('dSq').textContent = D.picks.map(p => p ? '🟦' : '🟧').join('');
   const st = streak(); $('dStats').textContent = `Daily streak: ${st} day${st === 1 ? '' : 's'}.`;
