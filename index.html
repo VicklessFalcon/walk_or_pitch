@@ -161,7 +161,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </main>
 <script>
 {
-const VER = '20261221f'; // bump when data files change so browsers don't use old copies
+const VER = '20261221g'; // bump when data files change so browsers don't use old copies
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
@@ -227,7 +227,8 @@ const RES = {1:'struck out',3:'was beaned',2:'walked',7:'singled',8:'doubled',9:
 let gi = 0, right = 0, tot = 0;
 function situ(s) {
   const b = []; if (s.bases & 1) b.push('1st'); if (s.bases & 2) b.push('2nd'); if (s.bases & 4) b.push('3rd');
-  const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}` : `down ${-s.diff}`;
+  const p6 = Math.abs(s.diff) >= 6 ? '+' : ''; // scores are grouped at 6+ runs
+  const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}${p6}` : `down ${-s.diff}${p6}`;
   const R = s.run || [], rl = [[1, '1st', R[0]], [2, '2nd', R[1]], [4, '3rd', R[2]]].filter(x => s.bases & x[0]).map(x => `${x[1]}${x[2] ? ': ' + esc(nice(x[2])) + (CHEM(x[2]) ? ' ♪' : '') : ''}`);
   return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${rl.length ? 'runners on ' + rl.join(', ') : 'bases empty'}<br>On deck: ${s.nx !== 'Other' ? `<img class="face" src="img/chars/${s.nx === 'Magikoopa' ? 'magikoopa-b' : slug(s.nx)}.png" alt="">` : ''}<b>${esc(nice(s.nx))}</b>${CHEM(s.nx) ? ' ♪' : ''} · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">Skill: ${esc(TIER[s.tier])}</span>${s.chem || CHEM(s.nx) ? '<br><span class="mut">♪ = 90+ chemistry with Bowser</span>' : ''}`;
 }
@@ -244,7 +245,8 @@ function bug(id, st) {
   const base = (x, y, b) => `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" transform="rotate(45 ${x} ${y})" fill="${on(b)}" stroke="currentColor" stroke-width="2.5"/>` + (st.bases & b && who[b] ? `<image href="img/chars/${slug(who[b])}.png" x="${x - 13}" y="${y - 16}" width="26" height="30"><title>${esc(nice(who[b]))}</title></image>` : '')
     + (st.bases & b && CHEM(who[b]) ? `<circle cx="${x + 12}" cy="${y - 12}" r="7.5" fill="var(--or)" stroke="currentColor" stroke-width="1.5"/><text x="${x + 12}" y="${y - 8.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#1b0d00">♪</text>` : '');
   const outs = [0, 1, 2].map(i => `<circle cx="${14 + i * 24}" cy="100" r="8" fill="${i < st.outs ? 'var(--or)' : 'none'}" stroke="currentColor" stroke-width="2.5"/>`).join('');
-  const sc = st.diff === 0 ? 'Tied' : st.diff > 0 ? `Bowser's team up ${st.diff}` : `Bowser's team down ${-st.diff}`;
+  const p6 = Math.abs(st.diff) >= 6 ? '+' : '';
+  const sc = st.diff === 0 ? 'Tied' : st.diff > 0 ? `Bowser's team up ${st.diff}${p6}` : `Bowser's team down ${-st.diff}${p6}`;
   const b = [st.bases & 1 ? '1st' : '', st.bases & 2 ? '2nd' : '', st.bases & 4 ? '3rd' : ''].filter(Boolean);
   $(id).innerHTML = `<svg width="150" height="190" viewBox="-4 -8 88 116" overflow="visible" role="img" aria-label="${b.length ? 'Runners on ' + b.join(', ') : 'Bases empty'}, ${st.outs} out${st.outs === 1 ? '' : 's'}">${base(40, 16, 2)}${base(16, 40, 4)}${base(64, 40, 1)}${outs}</svg>
     <div><div class="inn">${st.half_inning ? '▼' : '▲'} ${st.inn}${st.inn === 9 ? '+' : ''}</div><div class="sc">${sc}</div><div class="sc">${st.outs} out${st.outs === 1 ? '' : 's'}</div></div>`;
