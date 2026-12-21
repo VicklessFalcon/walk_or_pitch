@@ -303,7 +303,8 @@ function finishDaily() {
   $('dPlay').hidden = true; $('dNext').hidden = true; $('dDone').hidden = false; $('dBug').hidden = true;
   $('dRes').innerHTML = ''; hideBow('dImg');
   $('dThumbs').innerHTML = IMG_OK ? D.picks.map(p => `<img src="img/bowser.png" alt=""${p ? '' : ' class="wrong"'}>`).join('') : '';
-  $('dFinal').textContent = `You matched the model on ${sc} of ${D.picks.length}.`;
+  const LINES = ['Bowser owns you.', 'Bowser walked all over you.', 'Rough day on the mound.', 'Coin-flip manager.', 'Holding your own.', 'Solid bullpen brain.', 'Ace material.', 'Perfect game!'];
+  $('dFinal').textContent = `${sc} of ${D.picks.length}. ${LINES[Math.min(sc, LINES.length - 1)]}`;
   $('dSq').textContent = D.picks.map(p => p ? '🟦' : '🟧').join('');
   const st = streak(); $('dStats').textContent = `Daily streak: ${st} day${st === 1 ? '' : 's'}.`;
 }
