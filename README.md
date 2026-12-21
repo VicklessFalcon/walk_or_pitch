@@ -17,6 +17,6 @@ Play: https://vicklessfalcon.github.io/walk_or_pitch/
 ## Files
 - `index.html`: the whole site (no build step).
 - `site_model.json`: model coefficients and win-expectancy table.
-- `site_model_day1.json`: the earlier model that Daily #1 was shared with; Daily #1 keeps its spots and answers.
+- `site_model_day1.json`: the earlier model Daily #1 was picked with (kept for reference). Daily #1 keeps its 7 spots but is scored with the current model.
 - `site_spots.json`: all ~99,000 real Bowser plate appearances, used in Daily and Unlimited Play.
 - `analysis/build.py`, `analysis/fit.py`: dataset and model scripts (run against the Project Rio data copy).

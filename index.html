@@ -161,7 +161,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </main>
 <script>
 {
-const VER = '20261221e'; // bump when data files change so browsers don't use old copies
+const VER = '20261221f'; // bump when data files change so browsers don't use old copies
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
@@ -289,7 +289,7 @@ function pools() { if (POOL) return POOL; POOL = { Easy: { w: [], p: [] }, Mediu
   return POOL; }
 // Daily #1 went out before the Dec 21 model fix: keep its spots and answers exactly as shared
 const FROZEN = { 1: [48075, 57697, 20870, 16402, 61558, 78798, 83154] };
-const DM = n => FROZEN[n] ? M1 : M;
+const DM = n => M; // Alex (Dec 21): Daily #1 keeps its spots but uses the fixed model
 function pickDay(n) {
   if (FROZEN[n]) { D_LV = ['Easy', 'Easy', 'Medium', 'Medium', 'Hard', 'Hard', 'Extreme']; return FROZEN[n]; }
   const r = rng(n * 7919 + 17), PL = pools();
