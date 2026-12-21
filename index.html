@@ -212,6 +212,7 @@ function situ(s) {
 }
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CHEM = n => !!n && /^(Bowser Jr|Bro\(|Dry Bones|Koopa|Paratroopa)/.test(n); // 90+ chemistry with Bowser
+const VERDICT = (w, mw) => mw === w ? 'You agree with the model.' : w ? 'You got scared of Bowser. Should\'ve pitched to him.' : 'You got greedy. Should\'ve walked him.';
 let IMG_OK = false;
 { const t = new Image(); t.onload = () => { IMG_OK = true; }; t.src = 'img/bowser.png'; }
 function bow(id, ok) { const el = $(id); if (!IMG_OK) return; el.hidden = false; el.classList.toggle('wrong', !ok); el.alt = ok ? 'Bowser, in colour: you matched the model' : 'Bowser, in black and white: the model disagrees'; }
@@ -235,7 +236,7 @@ function guess(w) {
   tot++; if (modelWalk === w || toss) right++;
   $('gScore').textContent = `Score ${right} / ${tot}`;
   const real = s.walk ? 'walked him on purpose' : `pitched to him, and Bowser ${RES[s.res] || 'made an out'}`;
-  $('gRes').innerHTML = `<p class="score">${toss ? 'Toss-up: either call is fine here.' : modelWalk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
+  $('gRes').innerHTML = `<p class="score">${toss ? 'Toss-up: either call is fine here.' : VERDICT(w, modelWalk)}</p>
     <p>Model: <b>${modelWalk ? 'walk' : 'pitch'}</b>. Bowser's team win chance ${(p.walk.win * 100).toFixed(1)}% if walked vs ${(p.pitch.win * 100).toFixed(1)}% if pitched to. Runs this inning ${p.walk.runs.toFixed(2)} vs ${p.pitch.runs.toFixed(2)}.</p>
     <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
   bow('gImg', modelWalk === w || toss);
@@ -281,7 +282,7 @@ function showDaily() {
 }
 function explain(s, c, w) {
   const real = s.walk ? 'walked him on purpose' : `pitched to him, and Bowser ${RES[s.res] || 'made an out'}`;
-  return `<p class="score">${c.walk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
+  return `<p class="score">${VERDICT(w, c.walk)}</p>
     <p>Model: <b>${c.walk ? 'walk' : 'pitch'}</b>. Bowser's team win chance ${(c.p.walk.win * 100).toFixed(1)}% if walked vs ${(c.p.pitch.win * 100).toFixed(1)}% if pitched to. Runs this inning ${c.p.walk.runs.toFixed(2)} vs ${c.p.pitch.runs.toFixed(2)}.</p>
     <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
 }
