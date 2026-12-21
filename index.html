@@ -260,7 +260,7 @@ let D = null;
 function pickDay(n) {
   const r = rng(n * 7919 + 17), W = [], P = [];
   S.forEach((s, i) => { const c = modelCall(s); if (Math.abs(c.dw) > 0.5) (c.walk ? W : P).push(i); });
-  const N = 7, nw = 1 + Math.floor(r() * (N - 1)); // 1 to 6 walk spots, never all seven the same
+  const N = 7, nw = 2 + Math.floor(r() * (N - 3)); // 2 to 5 walk spots: at least 2 of each kind
   const inn = {}, pick = [];
   const take = (arr, k) => { let got = 0, tries = 0;
     while (got < k && tries++ < 5000) { const i = arr[Math.floor(r() * arr.length)], c = S[i].inn;
