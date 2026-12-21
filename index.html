@@ -138,7 +138,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 <div class="grid">
 <div>
 <h2>Real situation</h2>
-<div class="lvl" role="group" aria-label="Difficulty"><button data-l="All" aria-pressed="true">All</button><button data-l="Easy" aria-pressed="false">Easy</button><button data-l="Medium" aria-pressed="false">Medium</button><button data-l="Hard" aria-pressed="false">Hard</button></div>
+<div class="lvl" role="group" aria-label="Difficulty"><button data-l="All" aria-pressed="true">All</button><button data-l="Easy" aria-pressed="false">Easy</button><button data-l="Medium" aria-pressed="false">Medium</button><button data-l="Hard" aria-pressed="false">Hard</button><button data-l="Extreme" aria-pressed="false">Extreme</button></div>
 <div class="sit" id="sit"></div>
 <div class="choice"><button class="w" id="gW">Walk him</button><button class="p" id="gP">Pitch to him</button></div>
 <p class="score" id="gScore">Score 0 / 0</p>
@@ -263,11 +263,15 @@ function modelCall(s) { const p = pred(toX(s)); const dw = (p.walk.win - p.pitch
 let D = null, POOL = null;
 const LEVEL = dw => Math.abs(dw) > 5 ? 'Easy' : Math.abs(dw) > 2 ? 'Medium' : Math.abs(dw) > 0.5 ? 'Hard' : 'Toss-up';
 function pools() { if (POOL) return POOL; POOL = { Easy: { w: [], p: [] }, Medium: { w: [], p: [] }, Hard: { w: [], p: [] }, 'Toss-up': { w: [], p: [] } };
-  S.forEach((s, i) => { const c = modelCall(s); POOL[LEVEL(c.dw)][c.walk ? 'w' : 'p'].push(i); }); return POOL; }
+  POOL.Extreme = { w: [], p: [] };
+  S.forEach((s, i) => { const c = modelCall(s); POOL[LEVEL(c.dw)][c.walk ? 'w' : 'p'].push(i);
+    // Extreme: 7th inning or later, within 2 runs, the real pitcher made the other call, and the model's edge is over 1 point
+    if (s.inn >= 7 && Math.abs(s.diff) <= 2 && !!s.walk !== c.walk && Math.abs(c.dw) > 1) POOL.Extreme[c.walk ? 'w' : 'p'].push(i); });
+  return POOL; }
 function pickDay(n) {
   const r = rng(n * 7919 + 17), PL = pools();
   r(); r(); r(); // warm up: first draws from nearby day seeds are too alike
-  const LV = ['Easy', 'Easy', 'Medium', 'Medium', 'Medium', 'Hard', 'Hard']; // gets harder through the day
+  const LV = ['Easy', 'Easy', 'Medium', 'Medium', 'Hard', 'Hard', 'Extreme']; // gets harder through the day
   const N = LV.length, nw = 2 + Math.floor(r() * (N - 3)); // 2 to 5 walk spots: at least 2 of each kind
   const isW = LV.map((_, i) => i < nw); for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [isW[i], isW[j]] = [isW[j], isW[i]]; }
   const inn = {}, pick = [];
@@ -275,8 +279,9 @@ function pickDay(n) {
     for (let t = 0; t < 5000; t++) { const i = arr[Math.floor(r() * arr.length)], c = S[i].inn;
       if (pick.includes(i) || (inn[c] || 0) >= 2) continue; // at most 2 spots from the same inning
       inn[c] = (inn[c] || 0) + 1; pick.push(i); break; } });
-  return pick;
+  D_LV = LV; return pick;
 }
+let D_LV = [];
 const KEY = n => `wopb-daily7-${n}`;
 function load(n) { try { return JSON.parse(localStorage.getItem(KEY(n))) || []; } catch { return []; } }
 function save(n, a) { try { localStorage.setItem(KEY(n), JSON.stringify(a)); } catch {} }
@@ -287,7 +292,7 @@ function startDaily() {
 }
 function showDaily() {
   const k = D.picks.length, s = S[D.idx[k]];
-  $('dStep').textContent = `Spot ${k + 1} of ${D.idx.length} · ${LEVEL(modelCall(s).dw)}`;
+  $('dStep').textContent = `Spot ${k + 1} of ${D.idx.length} · ${D_LV[k] || ''}${D_LV[k] === 'Extreme' ? ' (late, close, and the real pitcher went the other way)' : ''}`;
   $('dSit').innerHTML = situ(s); bug('dBug', s); $('dRes').innerHTML = 'Pick walk or pitch.'; hideBow('dImg');
   $('dNext').hidden = true; $('dW').disabled = $('dP').disabled = false; $('dPlay').hidden = false; $('dDone').hidden = true;
 }
