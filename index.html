@@ -57,6 +57,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 .bug svg{display:block}.bug .inn{font-family:Outfit,sans-serif;font-size:40px;line-height:1}.bug .sc{font-size:16px;color:var(--mut);margin-top:6px}
 .face{width:26px;height:30px;vertical-align:-8px;margin-right:6px}
 .ttl{display:flex;align-items:center;gap:14px}.ttl img{flex:none;width:52px;height:60px}
+.notes a{color:inherit}
 .notes{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;max-width:80ch;color:var(--mut);font-size:15px}
 [hidden]{display:none!important}
 </style>
@@ -153,6 +154,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 <li>Walk = walking him on purpose: a beaning (97%, mostly first pitch) or four straight balls. Pitch = trying to get him out. When pitched to he makes an out 56% of the time and homers 19%. With the bases loaded it's 51% outs and 22% grand slams, and walking him there gives up 0.3 to 0.6 more runs even in the raw numbers.</li>
 <li>Models are fit separately for each choice on real Superstars Off ranked and tourney games (2023–2026, 1.9.x fix applied). Skill uses lifetime Glicko. The best call is decided by win chance. The runs numbers are steadier, because pitchers who walk a lot may also be behind in other ways.</li>
 <li>Across real spots, walking is better in about 1 in 5 by runs. Mostly that's two outs with 1st base open and a runner in scoring position, or a weak hitter next (Boo, King Boo). It's worst with the bases loaded or a Bro on deck.</li>
+<li>Fan-made and free. Game data comes from the Project Rio community's public stats database; no player names are stored on this page. Character portraits are from Mario Superstar Baseball (Nintendo). Not affiliated with Nintendo or Project Rio. <a href="https://github.com/VicklessFalcon/walk_or_pitch">Source on GitHub</a>.</li>
 </ul>
 </main>
 <script>
@@ -229,14 +231,14 @@ function bug(id, st) {
 function newSit() { gi = Math.floor(Math.random() * S.length); $('sit').innerHTML = situ(S[gi]); bug('gBug', S[gi]); $('gRes').innerHTML = 'Pick walk or pitch.'; hideBow('gImg'); $('gNext').hidden = true; $('gW').disabled = $('gP').disabled = false; }
 function guess(w) {
   const s = S[gi]; const x = toX(s);
-  const p = pred(x); const dw = (p.walk.win - p.pitch.win) * 100; const modelWalk = dw < 0;
-  tot++; if (modelWalk === w) right++;
+  const p = pred(x); const dw = (p.walk.win - p.pitch.win) * 100; const modelWalk = dw < 0, toss = Math.abs(dw) <= 0.5;
+  tot++; if (modelWalk === w || toss) right++;
   $('gScore').textContent = `Score ${right} / ${tot}`;
   const real = s.walk ? 'walked him on purpose' : `pitched to him, and Bowser ${RES[s.res] || 'made an out'}`;
-  $('gRes').innerHTML = `<p class="score">${modelWalk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
+  $('gRes').innerHTML = `<p class="score">${toss ? 'Toss-up: either call is fine here.' : modelWalk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
     <p>Model: <b>${modelWalk ? 'walk' : 'pitch'}</b>. Bowser's team win chance ${(p.walk.win * 100).toFixed(1)}% if walked vs ${(p.pitch.win * 100).toFixed(1)}% if pitched to. Runs this inning ${p.walk.runs.toFixed(2)} vs ${p.pitch.runs.toFixed(2)}.</p>
     <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
-  bow('gImg', modelWalk === w);
+  bow('gImg', modelWalk === w || toss);
   $('gNext').hidden = false; $('gW').disabled = $('gP').disabled = true;
 }
 $('gW').addEventListener('click', () => guess(true)); $('gP').addEventListener('click', () => guess(false)); $('gNext').addEventListener('click', newSit);
