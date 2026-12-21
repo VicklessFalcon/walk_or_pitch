@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walk or pitch to Bowser</title>
+<meta name="claude:search" content="A Mario Superstar Baseball Superstars Off decision tool: set the game situation and see whether walking Bowser on purpose or pitching to him gives up fewer runs and wins more often, from real Project Rio games. A guess mode shows real situations so you can pick walk or pitch and compare with the model and what the real pitcher did.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--band:light-dark(#4fb3e8,#123a5c);--bandink:light-dark(#0b1726,#e8f1fa);--or:#ff7a1a;--line:light-dark(#d6e4ef,#24405c);--card:light-dark(#f3f8fc,#10243a);--mut:light-dark(#4a6079,#9fb4c9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:22px;margin-bottom:12px}
+.band{background:var(--band);color:var(--bandink);padding:26px 16px 22px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}.band .wrap{padding:0}
+.lead{max-width:70ch;margin:10px 0 14px;font-size:17px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--bandink);border:2px solid currentColor}
+.tabs button[aria-selected=true]{background:var(--bandink);color:var(--band)}
+main{padding:22px 0 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-size:14px;color:var(--mut);margin:0 0 4px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px}
+select{width:100%;padding:8px 10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{border:0;padding:0 18px;cursor:pointer;font-weight:600}
+select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.diamond{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:6px;justify-content:start}
+.base{width:64px;height:56px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:14px}
+.base[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#1b0d00}
+#b2{grid-column:2;grid-row:1}#b3{grid-column:1;grid-row:2}#b1{grid-column:3;grid-row:2}
+.verdict{background:var(--card);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.verdict strong{display:block;font-family:Outfit,sans-serif;font-size:34px;line-height:1.1}
+.verdict.walk strong{color:var(--or)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cmp div{background:var(--card);border-radius:10px;padding:12px 14px}
+.cmp span{display:block;font-size:13px;color:var(--mut)}
+.cmp b{font-family:Outfit,sans-serif;font-size:26px}
+.bar{height:10px;border-radius:5px;background:var(--line);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--or)}
+.choice{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.choice button{flex:1 1 160px;min-height:56px;font-size:18px}
+.w{background:var(--or);color:#1b0d00}.p{background:var(--ink);color:var(--bg)}
+.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.sit{font-size:18px;line-height:1.7}
+.sit b{font-family:Outfit,sans-serif}
+.score{font-family:Outfit,sans-serif;font-size:20px}
+.mut{color:var(--mut);font-size:15px}
+.squares{font-size:28px;letter-spacing:4px;margin:4px 0}
+.notes{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;max-width:80ch;color:var(--mut);font-size:15px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Walk or pitch to Bowser?</h1>
+<p class="lead">Superstars Off Bowser, 99,000 real plate appearances (captain and non-captain pooled). Play today's five real spots, set up your own situation in the calculator, or keep guessing in Unlimited Play.</p>
+<div class="tabs" role="tablist">
+<button role="tab" id="tDaily" aria-selected="true">Daily Play</button>
+<button role="tab" id="tCalc" aria-selected="false">Calculator</button>
+<button role="tab" id="tGuess" aria-selected="false">Unlimited Play</button>
+</div>
+</div></header>
+<main class="wrap">
+<section id="daily">
+<div class="grid">
+<div>
+<h2 id="dTitle">Daily Play</h2>
+<p class="mut" id="dSub">Five real Bowser spots, the same for everyone today. Walk him or pitch to him? You score a point when you match the model's best call.</p>
+<div id="dPlay">
+<p class="mut" id="dStep"></p>
+<div class="sit" id="dSit"></div>
+<div class="choice"><button class="w" id="dW">Walk him</button><button class="p" id="dP">Pitch to him</button></div>
+</div>
+</div>
+<div>
+<h2>Result</h2>
+<div id="dRes" class="mut">Pick walk or pitch.</div>
+<div class="choice"><button class="alt" id="dNext" hidden>Next spot</button></div>
+<div id="dDone" hidden>
+<p class="score" id="dFinal"></p>
+<p class="squares" id="dSq"></p>
+<div class="choice"><button class="w" id="dShare">Copy result</button></div>
+<p class="mut" id="dCopied" aria-live="polite"></p>
+<p class="mut" id="dStats"></p>
+<p class="mut">New spots tomorrow. Keep going in Unlimited Play.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="calc" hidden>
+<div class="grid">
+<div>
+<h2>Situation</h2>
+<div class="row">
+<div><label for="inn">Inning</label><select id="inn"></select></div>
+<div><label for="half">Bowser's team is</label><select id="half"><option value="0">Away (batting top)</option><option value="1">Home (batting bottom)</option></select></div>
+<div><label for="diff">Bowser's team score</label><select id="diff"></select></div>
+<div><label for="outs">Outs</label><select id="outs"><option>0</option><option>1</option><option>2</option></select></div>
+</div>
+<label>Runners on base (tap to toggle)</label>
+<div class="diamond" style="margin-bottom:14px"><button class="base" id="b2" aria-pressed="false">2nd</button><button class="base" id="b3" aria-pressed="false">3rd</button><button class="base" id="b1" aria-pressed="false">1st</button></div>
+<div class="row">
+<div><label for="chem">Runners with 90+ chem with Bowser</label><select id="chem"><option value="0">0</option><option value="1">1</option><option value="2">2+</option></select></div>
+<div><label for="nx">Next hitter</label><select id="nx"></select></div>
+<div><label for="st">Stadium</label><select id="st"></select></div>
+<div><label for="tier">Skill of both players</label><select id="tier"><option value="top">Top (both 1700+)</option><option value="good" selected>Good (both 1500+)</option><option value="mixed">Mixed</option><option value="newer">Newer (one under 1400)</option></select></div>
+</div>
+</div>
+<div>
+<h2>Answer</h2>
+<div class="verdict" id="verdict"><span class="mut">Best call</span><strong id="vcall">–</strong><span id="vwhy" class="mut"></span></div>
+<div class="cmp">
+<div><span>Runs the rest of this inning, walk</span><b id="rw">–</b></div>
+<div><span>Runs the rest of this inning, pitch</span><b id="rp">–</b></div>
+<div><span>Bowser's team wins, walk</span><b id="ww">–</b><div class="bar"><i id="bw"></i></div></div>
+<div><span>Bowser's team wins, pitch</span><b id="wp">–</b><div class="bar"><i id="bp"></i></div></div>
+</div>
+</div>
+</div>
+</section>
+<section id="guess" hidden>
+<div class="grid">
+<div>
+<h2>Real situation</h2>
+<div class="sit" id="sit"></div>
+<div class="choice"><button class="w" id="gW">Walk him</button><button class="p" id="gP">Pitch to him</button></div>
+<p class="score" id="gScore">Score 0 / 0</p>
+</div>
+<div>
+<h2>Result</h2>
+<div id="gRes" class="mut">Pick walk or pitch.</div>
+<div class="choice"><button class="alt" id="gNext" hidden>Next situation</button></div>
+</div>
+</div>
+</section>
+<ul class="notes">
+<li>Walk = walking him on purpose: a beaning (97%, mostly first pitch) or four straight balls. Pitch = trying to get him out. When pitched to he makes an out 56% of the time and homers 19%. With the bases loaded it's 51% outs and 22% grand slams, and walking him there gives up 0.3 to 0.6 more runs even in the raw numbers.</li>
+<li>Models are fit separately for each choice on real Superstars Off ranked and tourney games (2023–2026, 1.9.x fix applied). Skill uses lifetime Glicko. The best call is decided by win chance. The runs numbers are steadier, because pitchers who walk a lot may also be behind in other ways.</li>
+<li>Across real spots, walking is better in about 1 in 5 by runs. Mostly that's two outs with 1st base open and a runner in scoring position, or a weak hitter next (Boo, King Boo). It's worst with the bases loaded or a Bro on deck.</li>
+</ul>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro');
+const TIER = {top:'Top (both 1700+)',good:'Good (both 1500+)',mixed:'Mixed skill',newer:'Newer (one under 1400)'};
+let M = null, S = [];
+const bases = { b1: false, b2: false, b3: false };
+function feats(x) {
+  const f = {};
+  for (let b = 0; b < 8; b++) for (let o = 0; o < 3; o++) f[`so_${b}_${o}`] = +(x.bases === b && x.outs === o);
+  for (let i = 1; i < 10; i++) f[`inn_${i}`] = +(x.inn === i);
+  for (const n of M.next) f[`nx_${n}`] = +(x.nx === n);
+  for (let s = 0; s < 7; s++) f[`st_${s}`] = +(x.st === s);
+  for (const t of ['top','good','mixed','newer']) f[`t_${t}`] = +(x.tier === t);
+  f.capt = x.capt ? 1 : 0;
+  f.chem1 = +(x.chem === 1); f.chem2 = +(x.chem >= 2);
+  const we = M.we[`${x.inn}|${x.half}|${x.diff}|${x.outs}|${x.bases}`] ?? 0.5; f.lwe = Math.log(we / (1 - we)); f.diff = x.diff;
+  return f;
+}
+function pred(x) {
+  const f = feats(x), r = {};
+  for (const k of ['walk', 'pitch']) { const m = M[k]; let a = m.runs_a, b = m.win_a;
+    m.cols.forEach((c, i) => { a += m.runs_b[i] * f[c]; b += m.win_b[i] * f[c]; });
+    r[k] = { runs: Math.max(0, a), win: 1 / (1 + Math.exp(-b)) }; }
+  return r;
+}
+function cur() {
+  const occ = (bases.b1 ? 1 : 0) + (bases.b2 ? 2 : 0) + (bases.b3 ? 4 : 0);
+  const nr = (bases.b1 ? 1 : 0) + (bases.b2 ? 1 : 0) + (bases.b3 ? 1 : 0);
+  return { inn: +$('inn').value, half: +$('half').value, diff: +$('diff').value, outs: +$('outs').value, bases: occ,
+    chem: Math.min(+$('chem').value, nr), nx: $('nx').value, st: +$('st').value, tier: $('tier').value };
+}
+function show() {
+  if (!M) return; const x = cur(), p = pred(x);
+  const dw = (p.walk.win - p.pitch.win) * 100, dr = p.walk.runs - p.pitch.runs;
+  $('rw').textContent = p.walk.runs.toFixed(2); $('rp').textContent = p.pitch.runs.toFixed(2);
+  $('ww').textContent = (p.walk.win * 100).toFixed(1) + '%'; $('wp').textContent = (p.pitch.win * 100).toFixed(1) + '%';
+  $('bw').style.width = (p.walk.win * 100) + '%'; $('bp').style.width = (p.pitch.win * 100) + '%';
+  const walk = dw < -0.5, close = Math.abs(dw) <= 0.5;
+  $('vcall').textContent = close ? 'Toss-up' : walk ? 'Walk him' : 'Pitch to him';
+  $('verdict').className = 'verdict' + (walk ? ' walk' : '');
+  $('vwhy').textContent = `Walking changes his team's win chance by ${dw >= 0 ? '+' : ''}${dw.toFixed(1)} pts and runs this inning by ${dr >= 0 ? '+' : ''}${dr.toFixed(2)}.`;
+}
+const RES = {1:'struck out',3:'was beaned',2:'walked',7:'singled',8:'doubled',9:'tripled',10:'homered'};
+let gi = 0, right = 0, tot = 0;
+function situ(s) {
+  const b = []; if (s.bases & 1) b.push('1st'); if (s.bases & 2) b.push('2nd'); if (s.bases & 4) b.push('3rd');
+  const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}` : `down ${-s.diff}`;
+  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${b.length ? 'runners on ' + b.join(' and ') : 'bases empty'}${s.chem ? ` (${s.chem} with 90+ chem)` : ''}<br>On deck: <b>${esc(nice(s.nx))}</b> · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">${esc(TIER[s.tier])}</span>`;
+}
+function newSit() { gi = Math.floor(Math.random() * S.length); $('sit').innerHTML = situ(S[gi]); $('gRes').innerHTML = 'Pick walk or pitch.'; $('gNext').hidden = true; $('gW').disabled = $('gP').disabled = false; }
+function guess(w) {
+  const s = S[gi]; const x = toX(s);
+  const p = pred(x); const dw = (p.walk.win - p.pitch.win) * 100; const modelWalk = dw < 0;
+  tot++; if (modelWalk === w) right++;
+  $('gScore').textContent = `Score ${right} / ${tot}`;
+  const real = s.walk ? 'walked him on purpose' : `pitched to him, and Bowser ${RES[s.res] || 'made an out'}`;
+  $('gRes').innerHTML = `<p class="score">${modelWalk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
+    <p>Model: <b>${modelWalk ? 'walk' : 'pitch'}</b>. Bowser's team win chance ${(p.walk.win * 100).toFixed(1)}% if walked vs ${(p.pitch.win * 100).toFixed(1)}% if pitched to. Runs this inning ${p.walk.runs.toFixed(2)} vs ${p.pitch.runs.toFixed(2)}.</p>
+    <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
+  $('gNext').hidden = false; $('gW').disabled = $('gP').disabled = true;
+}
+$('gW').addEventListener('click', () => guess(true)); $('gP').addEventListener('click', () => guess(false)); $('gNext').addEventListener('click', newSit);
+function tab(which) {
+  for (const [k, sec, btn] of [['daily','daily','tDaily'],['calc','calc','tCalc'],['guess','guess','tGuess']]) {
+    $(sec).hidden = which !== k; $(btn).setAttribute('aria-selected', which === k); }
+  if (which === 'guess' && !$('sit').innerHTML) newSit();
+  if (which === 'calc') show();
+}
+$('tDaily').addEventListener('click', () => tab('daily')); $('tCalc').addEventListener('click', () => tab('calc')); $('tGuess').addEventListener('click', () => tab('guess'));
+// ---- Daily Play ----
+const DAY0 = Date.UTC(2026, 11, 21);
+function today() { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAY0) / 864e5) + 1; }
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function toX(s) { return { capt: s.capt, inn: s.inn, half: s.half_inning, diff: s.diff, outs: s.outs, bases: s.bases, chem: s.chem, nx: s.nx, st: s.stadium_id, tier: s.tier }; }
+function modelCall(s) { const p = pred(toX(s)); const dw = (p.walk.win - p.pitch.win) * 100; return { p, dw, walk: dw < 0 }; }
+let D = null;
+function pickDay(n) {
+  const r = rng(n * 7919 + 17), W = [], P = [];
+  S.forEach((s, i) => { const c = modelCall(s); if (Math.abs(c.dw) > 0.5) (c.walk ? W : P).push(i); });
+  const take = (arr, k) => { const a = arr.slice(), out = []; while (out.length < k && a.length) out.push(a.splice(Math.floor(r() * a.length), 1)[0]); return out; };
+  const pick = take(W, 2).concat(take(P, 3));
+  for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
+  return pick;
+}
+const KEY = n => `wopb-daily-${n}`;
+function load(n) { try { return JSON.parse(localStorage.getItem(KEY(n))) || []; } catch { return []; } }
+function save(n, a) { try { localStorage.setItem(KEY(n), JSON.stringify(a)); } catch {} }
+function startDaily() {
+  const n = today(); D = { n, idx: pickDay(n), picks: load(n) };
+  $('dTitle').textContent = `Daily Play #${n}`;
+  D.picks.length >= D.idx.length ? finishDaily() : showDaily();
+}
+function showDaily() {
+  const k = D.picks.length, s = S[D.idx[k]];
+  $('dStep').textContent = `Spot ${k + 1} of ${D.idx.length}`;
+  $('dSit').innerHTML = situ(s); $('dRes').innerHTML = 'Pick walk or pitch.';
+  $('dNext').hidden = true; $('dW').disabled = $('dP').disabled = false; $('dPlay').hidden = false; $('dDone').hidden = true;
+}
+function explain(s, c, w) {
+  const real = s.walk ? 'walked him on purpose' : `pitched to him, and Bowser ${RES[s.res] || 'made an out'}`;
+  return `<p class="score">${c.walk === w ? 'You agree with the model.' : 'The model disagrees.'}</p>
+    <p>Model: <b>${c.walk ? 'walk' : 'pitch'}</b>. Bowser's team win chance ${(c.p.walk.win * 100).toFixed(1)}% if walked vs ${(c.p.pitch.win * 100).toFixed(1)}% if pitched to. Runs this inning ${c.p.walk.runs.toFixed(2)} vs ${c.p.pitch.runs.toFixed(2)}.</p>
+    <p>The real pitcher ${real}. ${s.rte} run${s.rte === 1 ? '' : 's'} scored in the rest of that inning.</p>`;
+}
+function dailyPick(w) {
+  const s = S[D.idx[D.picks.length]], c = modelCall(s);
+  D.picks.push(c.walk === w ? 1 : 0); save(D.n, D.picks);
+  $('dRes').innerHTML = explain(s, c, w); $('dW').disabled = $('dP').disabled = true;
+  if (D.picks.length >= D.idx.length) { $('dNext').textContent = 'See my score'; } else { $('dNext').textContent = 'Next spot'; }
+  $('dNext').hidden = false;
+}
+function streak() { let n = today(), k = 0; while (load(n).length >= 5) { k++; n--; } return k; }
+function finishDaily() {
+  const sc = D.picks.reduce((a, b) => a + b, 0);
+  $('dPlay').hidden = true; $('dNext').hidden = true; $('dDone').hidden = false;
+  $('dRes').innerHTML = '';
+  $('dFinal').textContent = `You matched the model on ${sc} of ${D.picks.length}.`;
+  $('dSq').textContent = D.picks.map(p => p ? '🟦' : '🟧').join('');
+  const st = streak(); $('dStats').textContent = `Daily streak: ${st} day${st === 1 ? '' : 's'}.`;
+}
+$('dW').addEventListener('click', () => dailyPick(true)); $('dP').addEventListener('click', () => dailyPick(false));
+$('dNext').addEventListener('click', () => D.picks.length >= D.idx.length ? finishDaily() : showDaily());
+$('dShare').addEventListener('click', () => {
+  const sc = D.picks.reduce((a, b) => a + b, 0);
+  const txt = `Walk or Pitch to Bowser #${D.n} ${sc}/${D.picks.length}\n${$('dSq').textContent}\n${location.href.split('#')[0].split('?')[0]}`;
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => $('dCopied').textContent = 'Copied. Paste it anywhere.', () => $('dCopied').textContent = txt);
+});
+['b1', 'b2', 'b3'].forEach(b => $(b).addEventListener('click', () => { bases[b] = !bases[b]; $(b).setAttribute('aria-pressed', bases[b]); show(); }));
+$('inn').innerHTML = [1,2,3,4,5,6,7,8,9].map(i => `<option value="${i}"${i === 7 ? ' selected' : ''}>${i === 9 ? '9+' : i}</option>`).join('');
+$('diff').innerHTML = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(d => `<option value="${d}"${d === 0 ? ' selected' : ''}>${d === 0 ? 'Tied' : d > 0 ? 'Up ' + d + (d === 6 ? '+' : '') : 'Down ' + (-d) + (d === -6 ? '+' : '')}</option>`).join('');
+document.querySelectorAll('select').forEach(s => s.addEventListener('change', show));
+Promise.all([fetch('site_model.json').then(r => r.json()), fetch('site_situations.json').then(r => r.json())]).then(([m, s]) => {
+  M = m; S = s;
+  $('nx').innerHTML = M.next.map(n => `<option value="${esc(n)}"${n === 'DK' ? ' selected' : ''}>${esc(nice(n))}</option>`).join('');
+  $('st').innerHTML = M.stadiums.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
+  show(); startDaily();
+});
+}
+</script>
+</body>
+</html>
