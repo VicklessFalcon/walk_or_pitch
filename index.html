@@ -317,7 +317,7 @@ function finishDaily() {
   $('dThumbs').innerHTML = IMG_OK ? D.picks.map(p => `<img src="img/bowser.png" alt=""${p ? '' : ' class="wrong"'}>`).join('') : '';
   const LINES = ['Bowser owns you.', 'Bowser walked all over you.', 'Bowser had a field day.', 'Bowser still has your number.', 'You held Bowser in check.', 'Bowser is getting nervous.', 'Bowser fears your scouting report.', 'Perfect game! Bowser might go 2nd in the draft at this rate.'];
   $('dFinal').textContent = `${sc} of ${D.picks.length}. ${LINES[Math.min(sc, LINES.length - 1)]}`;
-  $('dSq').textContent = D.picks.map(p => p ? '🟦' : '🟧').join('');
+  $('dSq').textContent = D.picks.map((p, i) => p ? (D_LV[i] === 'Extreme' ? '⭐' : '🟦') : '🟧').join('');
   const st = streak(); $('dStats').textContent = `Daily streak: ${st} day${st === 1 ? '' : 's'}.`;
 }
 $('dW').addEventListener('click', () => dailyPick(true)); $('dP').addEventListener('click', () => dailyPick(false));
