@@ -55,13 +55,15 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.thumbs img{width:52px;height:60px}.thumbs img.wrong{filter:grayscale(1) brightness(.85)}
 .bug{display:flex;align-items:center;gap:24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 18px;width:max-content;max-width:100%}
 .bug svg{display:block}.bug .inn{font-family:Outfit,sans-serif;font-size:40px;line-height:1}.bug .sc{font-size:16px;color:var(--mut);margin-top:6px}
+.face{width:26px;height:30px;vertical-align:-8px;margin-right:6px}
+.ttl{display:flex;align-items:center;gap:14px}.ttl img{flex:none;width:52px;height:60px}
 .notes{margin-top:30px;border-top:1px solid var(--line);padding-top:16px;max-width:80ch;color:var(--mut);font-size:15px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header class="band"><div class="wrap">
-<h1>Walk or pitch to Bowser?</h1>
+<h1 class="ttl"><img src="img/chars/bowser.png" alt="" width="52" height="60">Walk or pitch to Bowser?</h1>
 <p class="lead">Superstars Off Bowser, 99,000 real plate appearances (captain and non-captain pooled). Play today's five real spots, set up your own situation in the calculator, or keep guessing in Unlimited Play.</p>
 <div class="tabs" role="tablist">
 <button role="tab" id="tDaily" aria-selected="true">Daily Play</button>
@@ -155,6 +157,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </main>
 <script>
 {
+const VER = '20261221b'; // bump when data files change so browsers don't use old copies
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
@@ -203,7 +206,7 @@ function situ(s) {
   const b = []; if (s.bases & 1) b.push('1st'); if (s.bases & 2) b.push('2nd'); if (s.bases & 4) b.push('3rd');
   const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}` : `down ${-s.diff}`;
   const R = s.run || [], rl = [[1, '1st', R[0]], [2, '2nd', R[1]], [4, '3rd', R[2]]].filter(x => s.bases & x[0]).map(x => `${x[1]}${x[2] ? ': ' + esc(nice(x[2])) + (CHEM(x[2]) ? ' ♪' : '') : ''}`);
-  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${rl.length ? 'runners on ' + rl.join(', ') : 'bases empty'}${s.chem ? `<br><span class="mut">♪ = 90+ chemistry with Bowser (${s.chem} on base)</span>` : ''}<br>On deck: <b>${esc(nice(s.nx))}</b> · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">Skill: ${esc(TIER[s.tier])}</span>`;
+  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${rl.length ? 'runners on ' + rl.join(', ') : 'bases empty'}${s.chem ? `<br><span class="mut">♪ = 90+ chemistry with Bowser (${s.chem} on base)</span>` : ''}<br>On deck: ${s.nx !== 'Other' ? `<img class="face" src="img/chars/${s.nx === 'Magikoopa' ? 'magikoopa-b' : slug(s.nx)}.png" alt="">` : ''}<b>${esc(nice(s.nx))}</b> · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">Skill: ${esc(TIER[s.tier])}</span>`;
 }
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CHEM = n => !!n && /^(Bowser Jr|Bro\(|Dry Bones|Koopa|Paratroopa)/.test(n); // 90+ chemistry with Bowser
@@ -308,7 +311,7 @@ $('dShare').addEventListener('click', () => {
 $('inn').innerHTML = [1,2,3,4,5,6,7,8,9].map(i => `<option value="${i}"${i === 7 ? ' selected' : ''}>${i === 9 ? '9+' : i}</option>`).join('');
 $('diff').innerHTML = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(d => `<option value="${d}"${d === 0 ? ' selected' : ''}>${d === 0 ? 'Tied' : d > 0 ? 'Up ' + d + (d === 6 ? '+' : '') : 'Down ' + (-d) + (d === -6 ? '+' : '')}</option>`).join('');
 document.querySelectorAll('select').forEach(s => s.addEventListener('change', show));
-Promise.all([fetch('site_model.json').then(r => r.json()), fetch('site_spots.json').then(r => r.json())]).then(([m, s]) => {
+Promise.all([fetch('site_model.json?v=' + VER).then(r => r.json()), fetch('site_spots.json?v=' + VER).then(r => r.json())]).then(([m, s]) => {
   M = m; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; o.run = [o.c1, o.c2, o.c3].map(i => i >= 0 ? s.chars[i] : null); return o; });
   $('nx').innerHTML = M.next.map(n => `<option value="${esc(n)}"${n === 'DK' ? ' selected' : ''}>${esc(nice(n))}</option>`).join('');
   $('st').innerHTML = M.stadiums.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
