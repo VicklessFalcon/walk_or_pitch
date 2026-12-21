@@ -212,7 +212,7 @@ function situ(s) {
 }
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CHEM = n => !!n && /^(Bowser Jr|Bro\(|Dry Bones|Koopa|Paratroopa)/.test(n); // 90+ chemistry with Bowser
-const VERDICT = (w, mw) => mw === w ? 'You agree with the model.' : w ? 'You got scared of Bowser. Should\'ve pitched to him.' : 'You got greedy. Should\'ve walked him.';
+const VERDICT = (w, mw) => mw === w ? (w ? 'Not scared, just smart. Walking him was the right call.' : 'Fearless, and right. Pitching to him was the call.') : w ? 'You got scared of Bowser. Should\'ve pitched to him.' : 'You poked the Koopa King. Should\'ve walked him.';
 let IMG_OK = false;
 { const t = new Image(); t.onload = () => { IMG_OK = true; }; t.src = 'img/bowser.png'; }
 function bow(id, ok) { const el = $(id); if (!IMG_OK) return; el.hidden = false; el.classList.toggle('wrong', !ok); el.alt = ok ? 'Bowser, in colour: you matched the model' : 'Bowser, in black and white: the model disagrees'; }
