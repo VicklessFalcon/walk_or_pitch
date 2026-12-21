@@ -157,7 +157,7 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro');
+const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
 const TIER = {top:'Both players are top level (1700+ rating)',good:'Both players are good (1500+ rating)',mixed:'The two players are different skill levels',newer:'At least one player is newer (under 1400 rating)'};
 let M = null, S = [];
 const bases = { b1: false, b2: false, b3: false };
@@ -202,15 +202,18 @@ let gi = 0, right = 0, tot = 0;
 function situ(s) {
   const b = []; if (s.bases & 1) b.push('1st'); if (s.bases & 2) b.push('2nd'); if (s.bases & 4) b.push('3rd');
   const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}` : `down ${-s.diff}`;
-  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${b.length ? 'runners on ' + b.join(' and ') : 'bases empty'}${s.chem ? ` (${s.chem} with 90+ chem)` : ''}<br>On deck: <b>${esc(nice(s.nx))}</b> · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">Skill: ${esc(TIER[s.tier])}</span>`;
+  const R = s.run || [], rl = [[1, '1st', R[0]], [2, '2nd', R[1]], [4, '3rd', R[2]]].filter(x => s.bases & x[0]).map(x => `${x[1]}${x[2] ? ': ' + esc(nice(x[2])) + (CHEM(x[2]) ? ' ♪' : '') : ''}`);
+  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${rl.length ? 'runners on ' + rl.join(', ') : 'bases empty'}${s.chem ? `<br><span class="mut">♪ = 90+ chemistry with Bowser (${s.chem} on base)</span>` : ''}<br>On deck: <b>${esc(nice(s.nx))}</b> · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">Skill: ${esc(TIER[s.tier])}</span>`;
 }
+const CHEM = n => !!n && /^(Bowser Jr|Bro\(|Dry Bones|Koopa|Paratroopa)/.test(n); // 90+ chemistry with Bowser
 let IMG_OK = false;
 { const t = new Image(); t.onload = () => { IMG_OK = true; }; t.src = 'img/bowser.png'; }
 function bow(id, ok) { const el = $(id); if (!IMG_OK) return; el.hidden = false; el.classList.toggle('wrong', !ok); el.alt = ok ? 'Bowser, in colour: you matched the model' : 'Bowser, in black and white: the model disagrees'; }
 function hideBow(id) { $(id).hidden = true; }
 function bug(id, st) {
   const on = b => st.bases & b ? 'var(--or)' : 'none';
-  const base = (x, y, b) => `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" transform="rotate(45 ${x} ${y})" fill="${on(b)}" stroke="currentColor" stroke-width="2.5"/>`;
+  const R = st.run || [], who = { 1: R[0], 2: R[1], 4: R[2] };
+  const base = (x, y, b) => `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" transform="rotate(45 ${x} ${y})" fill="${on(b)}" stroke="currentColor" stroke-width="2.5"/>` + (st.bases & b && CHEM(who[b]) ? `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="#1b0d00">♪</text>` : '');
   const outs = [0, 1, 2].map(i => `<circle cx="${14 + i * 24}" cy="100" r="8" fill="${i < st.outs ? 'var(--or)' : 'none'}" stroke="currentColor" stroke-width="2.5"/>`).join('');
   const sc = st.diff === 0 ? 'Tied' : st.diff > 0 ? `Bowser's team up ${st.diff}` : `Bowser's team down ${-st.diff}`;
   const b = [st.bases & 1 ? '1st' : '', st.bases & 2 ? '2nd' : '', st.bases & 4 ? '3rd' : ''].filter(Boolean);
@@ -304,7 +307,7 @@ $('inn').innerHTML = [1,2,3,4,5,6,7,8,9].map(i => `<option value="${i}"${i === 7
 $('diff').innerHTML = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(d => `<option value="${d}"${d === 0 ? ' selected' : ''}>${d === 0 ? 'Tied' : d > 0 ? 'Up ' + d + (d === 6 ? '+' : '') : 'Down ' + (-d) + (d === -6 ? '+' : '')}</option>`).join('');
 document.querySelectorAll('select').forEach(s => s.addEventListener('change', show));
 Promise.all([fetch('site_model.json').then(r => r.json()), fetch('site_spots.json').then(r => r.json())]).then(([m, s]) => {
-  M = m; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; return o; });
+  M = m; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; o.run = [o.c1, o.c2, o.c3].map(i => i >= 0 ? s.chars[i] : null); return o; });
   $('nx').innerHTML = M.next.map(n => `<option value="${esc(n)}"${n === 'DK' ? ' selected' : ''}>${esc(nice(n))}</option>`).join('');
   $('st').innerHTML = M.stadiums.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
   show(); startDaily();

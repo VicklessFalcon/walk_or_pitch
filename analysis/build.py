@@ -26,7 +26,13 @@ gl = pd.read_csv('/mnt/project-files/stars_off/glicko/glicko_lifetime.csv').set_
 P['skill'] = (P.bu.map(gl).fillna(1500) - P.pu.map(gl).fillna(1500)) / 100
 P['diff'] = (P.bs - P.fs).clip(-6, 6)
 P['inn'] = P.inning.clip(upper=9)
-P[['game_id', 'inn', 'half_inning', 'outs', 'bases', 'chem', 'diff', 'next', 'stadium_id', 'skill', 'walk', 'rte', 'won', 'capt', 'bu', 'pu', 'np_', 'res']].to_csv(
+# runner characters on 1st/2nd/3rd at the start of the PA (Dec 21, for the scorebug)
+rn = rio.q("""select e.game_id, e.event_num, r1.char c1, r2.char c2, r3.char c3 from events e
+ left join runners r1 on r1.runner_id = e.runner_1 left join runners r2 on r2.runner_id = e.runner_2 left join runners r3 on r3.runner_id = e.runner_3
+ where e.mode = 'stars_off' and e.bat_char = 'Bowser'""")
+P = P.reset_index().merge(rn, on=['game_id', 'event_num'], how='left').set_index('pa_id')
+for b, c in [(1, 'c1'), (2, 'c2'), (4, 'c3')]: P[c] = P[c].where(P.bases.astype(int) & b > 0)
+P[['game_id', 'inn', 'half_inning', 'outs', 'bases', 'chem', 'diff', 'next', 'stadium_id', 'skill', 'walk', 'rte', 'won', 'capt', 'bu', 'pu', 'np_', 'res', 'c1', 'c2', 'c3']].to_csv(
     '/mnt/project-files/stars_off/walk_or_pitch/bowser_pa.csv')
 # generic win expectancy for every PA start (all batters) for the baseline
 A = e.groupby('pa_id').head(1)[['game_id', 'inning', 'half_inning', 'outs', 'bases', 'bs', 'fs']].copy()

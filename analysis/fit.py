@@ -58,6 +58,9 @@ NX=sorted(A.nx.unique()); TI=['top','good','mixed','newer']
 cols=['capt','inn','half_inning','diff','outs','bases','chem','nx','stadium_id','tier','walk','res','rte']
 A['nx']=A.nx.map({n:i for i,n in enumerate(NX)}); A['tier']=A.tier.map({t:i for i,t in enumerate(TI)})
 A['rte']=A.rte.astype(int)
-out={'cols':cols,'nx':NX,'tier':TI,'rows':A[cols].astype(int).values.tolist()}
+CH=sorted(set(pd.concat([A.c1,A.c2,A.c3]).dropna()))
+for c in ['c1','c2','c3']: A[c]=A[c].map({n:i for i,n in enumerate(CH)}).fillna(-1)
+cols=cols+['c1','c2','c3']
+out={'cols':cols,'nx':NX,'tier':TI,'chars':CH,'rows':A[cols].astype(int).values.tolist()}
 json.dump(out,open(F+'site_spots.json','w'),separators=(',',':'))
 print('all spots',len(A))
