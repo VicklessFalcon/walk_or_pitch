@@ -119,7 +119,13 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 <div><label for="chem">Runners with 90+ chem with Bowser</label><select id="chem"><option value="0">0</option><option value="1">1</option><option value="2">2+</option></select></div>
 <div><label for="nx">Next hitter</label><select id="nx"></select></div>
 <div><label for="st">Stadium</label><select id="st"></select></div>
-<div><label for="tier">Skill of both players</label><select id="tier"><option value="top">Top (both 1700+)</option><option value="good" selected>Good (both 1500+)</option><option value="mixed">Mixed</option><option value="newer">Newer (one under 1400)</option></select></div>
+<div><label for="nxc">Next hitter is the captain</label><select id="nxc"><option value="0">No</option><option value="1">Yes</option></select></div>
+</div>
+<div class="row">
+<div><label for="bst">Bowser's team stars</label><select id="bst"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+<div><label for="fst">Pitching team stars</label><select id="fst"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+<div><label for="bl">Bowser's player</label><select id="bl"><option value="top">Top level (1700+)</option><option value="good" selected>Good (1500-1699)</option><option value="avg">Middle (1400-1499)</option><option value="newer">Newer (&lt;1400)</option></select></div>
+<div><label for="pl">Pitcher</label><select id="pl"><option value="top">Top level (1700+)</option><option value="good" selected>Good (1500-1699)</option><option value="avg">Middle (1400-1499)</option><option value="newer">Newer (&lt;1400)</option></select></div>
 </div>
 </div>
 <div>
@@ -154,19 +160,21 @@ select:focus-visible,button:focus-visible{outline:3px solid var(--or);outline-of
 </section>
 <ul class="notes">
 <li>Walk = walking him on purpose: a beaning (97%, mostly first pitch) or four straight balls. Pitch = trying to get him out. When pitched to he makes an out 56% of the time and homers 19%. With the bases loaded it's 51% outs and 22% grand slams, and walking him there gives up 0.3 to 0.6 more runs even in the raw numbers.</li>
-<li>Models are fit separately for each choice on real Superstars Off ranked and tourney games (2023–2026, 1.9.x fix applied). Skill uses lifetime Glicko. The best call is decided by win chance. The runs numbers are steadier, because pitchers who walk a lot may also be behind in other ways.</li>
+<li>Runs models are fit separately for each choice on real Superstars Off ranked and tourney games (2023–2026, 1.9.x fix applied), using each player's lifetime Glicko level and both teams' stars. Win chance is built from those runs: the real spread of runs for that choice, scored with win chances by inning, score, outs and bases. The best call is decided by win chance.</li>
+<li>Stars matter: with Bowser's team at 0 stars, walking him costs almost nothing (about +0.03 runs); at 5 stars it costs about +0.35. The pitching team's stars barely change it.</li>
 <li>Across real spots, walking is better in about 1 in 5. Mostly that's two outs with 1st base open and a runner in scoring position, or a weak hitter next (Boo, King Boo). It's worst with the bases loaded or a Bro on deck.</li>
 <li>Fan-made and free. Game data comes from the Project Rio community's public stats database; no player names are stored on this page. Character portraits are from Mario Superstar Baseball (Nintendo). Not affiliated with Nintendo or Project Rio. <a href="https://github.com/VicklessFalcon/walk_or_pitch">Source on GitHub</a>.</li>
 </ul>
 </main>
 <script>
 {
-const VER = '20261221g'; // bump when data files change so browsers don't use old copies
+const VER = '20261223b'; // bump when data files change so browsers don't use old copies
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nice = l => l.replace(/Bro\(H\)/,'Hammer Bro').replace(/Bro\(B\)/,'Boomerang Bro').replace(/Bro\(F\)/,'Fire Bro').replace(/\((B|G|Gy|R|Y|P|Bk)\)$/, ' ($1)');
+const LVN = {top:'top level (1700+)',good:'good (1500-1699)',avg:'middle (1400-1499)',newer:'newer (under 1400)'};
 const TIER = {top:'Both players are top level (1700+ rating)',good:'Both players are good (1500+ rating)',mixed:'The two players are different skill levels',newer:'At least one player is newer (under 1400 rating)'};
-let M = null, M1 = null, S = []; // M1 = the model Daily #1 was shared with (kept so #1 never changes)
+let M = null, M1 = null, M2 = null, S = []; // M1 = the model Daily #1 was shared with (kept so #1 never changes)
 const bases = { b1: false, b2: false, b3: false };
 function feats(x) {
   const f = {};
@@ -174,7 +182,10 @@ function feats(x) {
   for (let i = 1; i < 10; i++) f[`inn_${i}`] = +(x.inn === i);
   for (const n of M.next) f[`nx_${n}`] = +(x.nx === n);
   for (let s = 0; s < 7; s++) f[`st_${s}`] = +(x.st === s);
-  for (const t of ['top','good','mixed','newer']) f[`t_${t}`] = +(x.tier === t);
+  for (const t of ['top','good','mixed','newer']) f[`t_${t}`] = +(x.tier === t); // shared tier: only the Daily #1-#2 model uses it
+  for (const t of ['top','good','avg','newer']) { f[`bl_${t}`] = +(x.bl === t); f[`pl_${t}`] = +(x.pl === t); }
+  for (let k = 0; k < 6; k++) { f[`bs_${k}`] = +(x.bst === k); f[`fs_${k}`] = +(x.fst === k); }
+  f.ncap = x.ncap ? 1 : 0; f.ncap_bs0 = +(!!x.ncap && x.bst === 0);
   f.capt = x.capt ? 1 : 0;
   f.chem1 = +(x.chem === 1); f.chem2 = +(x.chem >= 2);
   const we = M.we[`${x.inn}|${x.half}|${x.diff}|${x.outs}|${x.bases}`] ?? 0.5; f.lwe = Math.log(we / (1 - we)); f.diff = x.diff; f.skill = 0;
@@ -210,7 +221,7 @@ function cur() {
   const occ = (bases.b1 ? 1 : 0) + (bases.b2 ? 2 : 0) + (bases.b3 ? 4 : 0);
   const nr = (bases.b1 ? 1 : 0) + (bases.b2 ? 1 : 0) + (bases.b3 ? 1 : 0);
   return { inn: +$('inn').value, half: +$('half').value, diff: +$('diff').value, outs: +$('outs').value, bases: occ,
-    chem: Math.min(+$('chem').value, nr), nx: $('nx').value, st: +$('st').value, tier: $('tier').value };
+    chem: Math.min(+$('chem').value, nr), nx: $('nx').value, st: +$('st').value, bl: $('bl').value, pl: $('pl').value, bst: +$('bst').value, fst: +$('fst').value, ncap: +$('nxc').value };
 }
 function show() {
   if (!M) return; const x = cur(), p = pred(x);
@@ -230,7 +241,7 @@ function situ(s) {
   const p6 = Math.abs(s.diff) >= 6 ? '+' : ''; // scores are grouped at 6+ runs
   const sc = s.diff === 0 ? 'tied' : s.diff > 0 ? `up ${s.diff}${p6}` : `down ${-s.diff}${p6}`;
   const R = s.run || [], rl = [[1, '1st', R[0]], [2, '2nd', R[1]], [4, '3rd', R[2]]].filter(x => s.bases & x[0]).map(x => `${x[1]}${x[2] ? ': ' + esc(nice(x[2])) + (CHEM(x[2]) ? ' ♪' : '') : ''}`);
-  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${rl.length ? 'runners on ' + rl.join(', ') : 'bases empty'}<br>On deck: ${s.nx !== 'Other' ? `<img class="face" src="img/chars/${s.nx === 'Magikoopa' ? 'magikoopa-b' : slug(s.nx)}.png" alt="">` : ''}<b>${esc(nice(s.nx))}</b>${CHEM(s.nx) ? ' ♪' : ''} · ${esc(M.stadiums[s.stadium_id])}<br><span class="mut">Skill: ${esc(TIER[s.tier])}</span>${s.chem || CHEM(s.nx) ? '<br><span class="mut">♪ = 90+ chemistry with Bowser</span>' : ''}`;
+  return `<b>${s.half_inning ? 'Bottom' : 'Top'} ${s.inn}${s.inn === 9 ? '+' : ''}</b>, Bowser's team ${sc}<br><b>${s.outs} out${s.outs === 1 ? '' : 's'}</b>, ${rl.length ? 'runners on ' + rl.join(', ') : 'bases empty'}<br>On deck: ${s.nx !== 'Other' ? `<img class="face" src="img/chars/${s.nx === 'Magikoopa' ? 'magikoopa-b' : slug(s.nx)}.png" alt="">` : ''}<b>${esc(nice(s.nx))}</b>${CHEM(s.nx) ? ' ♪' : ''} · ${esc(M.stadiums[s.stadium_id])}<br>Stars: Bowser's team <b>${s.bst}</b> · pitching team <b>${s.fst}</b>${s.ncap ? ' (the on-deck hitter is the captain)' : ''}<br><span class="mut">Bowser's player: ${esc(LVN[s.bl])} · Pitcher: ${esc(LVN[s.pl])}</span>${s.chem || CHEM(s.nx) ? '<br><span class="mut">♪ = 90+ chemistry with Bowser</span>' : ''}`;
 }
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CHEM = n => !!n && /^(Bowser Jr|Bro\(|Dry Bones|Koopa|Paratroopa)/.test(n); // 90+ chemistry with Bowser
@@ -279,7 +290,7 @@ $('tDaily').addEventListener('click', () => tab('daily')); $('tCalc').addEventLi
 const DAY0 = Date.UTC(2026, 11, 21);
 function today() { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAY0) / 864e5) + 1; }
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function toX(s) { return { capt: s.capt, inn: s.inn, half: s.half_inning, diff: s.diff, outs: s.outs, bases: s.bases, chem: s.chem, nx: s.nx, st: s.stadium_id, tier: s.tier }; }
+function toX(s) { return { capt: s.capt, inn: s.inn, half: s.half_inning, diff: s.diff, outs: s.outs, bases: s.bases, chem: s.chem, nx: s.nx, st: s.stadium_id, tier: s.tier, bl: s.bl, pl: s.pl, bst: s.bst, fst: s.fst, ncap: s.ncap }; }
 function modelCall(s, Mx = M) { const p = pred(toX(s), Mx); const dw = (p.walk.win - p.pitch.win) * 100; return { p, dw, walk: dw < 0 }; }
 let D = null, POOL = null;
 const LEVEL = dw => Math.abs(dw) > 3 ? 'Easy' : Math.abs(dw) > 1.5 ? 'Medium' : Math.abs(dw) > 0.5 ? 'Hard' : 'Toss-up';
@@ -290,8 +301,10 @@ function pools() { if (POOL) return POOL; POOL = { Easy: { w: [], p: [] }, Mediu
     if (s.inn >= 7 && Math.abs(s.diff) <= 2 && !!s.walk !== c.walk && Math.abs(c.dw) > 1) POOL.Extreme[c.walk ? 'w' : 'p'].push(i); });
   return POOL; }
 // Daily #1 went out before the Dec 21 model fix: keep its spots and answers exactly as shared
-const FROZEN = { 1: [48075, 57697, 20870, 16402, 61558, 78798, 83154] };
-const DM = n => M; // Alex (Dec 21): Daily #1 keeps its spots but uses the fixed model
+const FROZEN = { 1: [48075, 57697, 20870, 16402, 61558, 78798, 83154], 2: [33351, 85181, 85061, 94579, 73360, 28900, 31573],
+  3: [80674, 87889, 94788, 32279, 37638, 38736, 27800] }; // #3 was already live in time zones past midnight UTC when the star model went in
+// Daily #1-#3 went out with site_model_v2.json (Alex: never change a shared daily, answers included). New model from #4.
+const DM = n => FROZEN[n] ? M2 : M;
 function pickDay(n) {
   if (FROZEN[n]) { D_LV = ['Easy', 'Easy', 'Medium', 'Medium', 'Hard', 'Hard', 'Extreme']; return FROZEN[n]; }
   const r = rng(n * 7919 + 17), PL = pools();
@@ -356,8 +369,8 @@ $('dShare').addEventListener('click', () => {
 $('inn').innerHTML = [1,2,3,4,5,6,7,8,9].map(i => `<option value="${i}"${i === 7 ? ' selected' : ''}>${i === 9 ? '9+' : i}</option>`).join('');
 $('diff').innerHTML = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(d => `<option value="${d}"${d === 0 ? ' selected' : ''}>${d === 0 ? 'Tied' : d > 0 ? 'Up ' + d + (d === 6 ? '+' : '') : 'Down ' + (-d) + (d === -6 ? '+' : '')}</option>`).join('');
 document.querySelectorAll('select').forEach(s => s.addEventListener('change', show));
-Promise.all([fetch('site_model.json?v=' + VER).then(r => r.json()), fetch('site_spots.json?v=' + VER).then(r => r.json()), fetch('site_model_day1.json?v=' + VER).then(r => r.json())]).then(([m, s, m1]) => {
-  M = m; M1 = m1; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; o.run = [o.c1, o.c2, o.c3].map(i => i >= 0 ? s.chars[i] : null); return o; });
+Promise.all([fetch('site_model.json?v=' + VER).then(r => r.json()), fetch('site_spots.json?v=' + VER).then(r => r.json()), fetch('site_model_day1.json?v=' + VER).then(r => r.json()), fetch('site_model_v2.json?v=' + VER).then(r => r.json())]).then(([m, s, m1, m2]) => {
+  M = m; M1 = m1; M2 = m2; S = s.rows.map(r => { const o = {}; s.cols.forEach((c, i) => o[c] = r[i]); o.nx = s.nx[o.nx]; o.tier = s.tier[o.tier]; o.bl = s.lv[o.bl]; o.pl = s.lv[o.pl]; o.run = [o.c1, o.c2, o.c3].map(i => i >= 0 ? s.chars[i] : null); return o; });
   $('nx').innerHTML = M.next.map(n => `<option value="${esc(n)}"${n === 'DK' ? ' selected' : ''}>${esc(nice(n))}</option>`).join('');
   $('st').innerHTML = M.stadiums.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
   show(); startDaily();

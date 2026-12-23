@@ -11,12 +11,13 @@ Play: https://vicklessfalcon.github.io/walk_or_pitch/
 
 ## How it works
 - Walk = walking him on purpose: a beaning (mostly first pitch) or four straight balls. Pitch = everything else.
-- Separate models for each choice predict runs the rest of the inning (adjusted for the skill gap between the two players). Win chance comes from those runs: the real spread of runs for that choice at those outs and bases, shifted to the model's expected runs, scored with a win-expectancy table by inning, score, outs and bases. That keeps the variance (a bases-loaded walk always scores a run) without crediting walks for who tends to issue them. Skill tiers use lifetime Glicko ratings.
+- Separate models for each choice predict runs the rest of the inning (using each player's own level (lifetime Glicko: 1700+, 1500-1699, 1400-1499, under 1400), both teams' stars, and whether the on-deck hitter is the captain). Win chance comes from those runs: the real spread of runs for that choice at those outs and bases, shifted to the model's expected runs, scored with a win-expectancy table by inning, score, outs and bases. That keeps the variance (a bases-loaded walk always scores a run) without crediting walks for who tends to issue them. Skill tiers use lifetime Glicko ratings.
 - The best call is decided by win chance; toss-ups are within 0.5 points. Levels: Easy over 3 win points, Medium 1.5 to 3, Hard 0.5 to 1.5.
 
 ## Files
 - `index.html`: the whole site (no build step).
 - `site_model.json`: model coefficients and win-expectancy table.
+- `site_model_v2.json`: the model Daily #1 to #3 are scored with (shared dailies never change).
 - `site_model_day1.json`: the earlier model Daily #1 was picked with (kept for reference). Daily #1 keeps its 7 spots but is scored with the current model.
 - `site_spots.json`: all ~99,000 real Bowser plate appearances, used in Daily and Unlimited Play.
 - `analysis/build.py`, `analysis/fit.py`: dataset and model scripts (run against the Project Rio data copy).

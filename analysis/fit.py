@@ -5,6 +5,9 @@ F='/mnt/project-files/stars_off/walk_or_pitch/'
 D=pd.read_csv(F+'bowser_pa.csv')
 gl=pd.read_csv('/mnt/project-files/stars_off/glicko/glicko_lifetime.csv').set_index('u').rating
 D['br']=D.bu.map(gl); D['pr']=D.pu.map(gl)
+LV=['top','good','avg','newer']  # each player's level: 1700+, 1500-1699, 1400-1499, under 1400
+lvl=lambda r: np.select([r>=1700,r>=1500,r>=1400],LV[:3],'newer')
+D['bl']=lvl(D.br); D['pl']=lvl(D.pr)
 D['tier']=np.select([(D.br>=1700)&(D.pr>=1700),(D.br>=1500)&(D.pr>=1500),(D.br<1400)|(D.pr<1400)],['top','good','newer'],'mixed')
 W=pd.read_csv(F+'we_counts.csv'); W['we']=(W['sum']+2.5)/(W['size']+5)
 D=D.merge(W[['inn','half_inning','diff','outs','bases','we']],on=['inn','half_inning','diff','outs','bases'],how='left')
@@ -19,9 +22,12 @@ def feats(df):
     for i in range(1,10): cols[f'inn_{i}']=(df.inn==i).astype(float)
     for n in NEXT+['Other']: cols[f'nx_{n}']=(df.nx==n).astype(float)
     for s in range(7): cols[f'st_{s}']=(df.stadium_id==s).astype(float)
-    for t in ['top','good','mixed','newer']: cols[f't_{t}']=(df.tier==t).astype(float)
+    # Dec 23 (players' asks): each player's own level instead of a shared tier, and both teams' stars
+    for t in LV: cols[f'bl_{t}']=(df.bl==t).astype(float); cols[f'pl_{t}']=(df.pl==t).astype(float)
+    for k in range(6): cols[f'bs_{k}']=(df.bst==k).astype(float); cols[f'fs_{k}']=(df.fst==k).astype(float)
+    cols['ncap']=df.ncap.astype(float); cols['ncap_bs0']=((df.ncap==1)&(df.bst==0)).astype(float)
     cols['chem1']=(df.chem==1).astype(float); cols['chem2']=(df.chem>=2).astype(float)
-    cols['lwe']=df.lwe.astype(float); cols['diff']=df['diff'].astype(float); cols['skill']=df.skill.astype(float)
+    cols['lwe']=df.lwe.astype(float); cols['diff']=df['diff'].astype(float)
     return pd.DataFrame(cols)
 out={'next':NEXT+['Other'],'stadiums':['Mario Stadium','Bowser Castle','Wario Palace','Yoshi Park','Peach Garden','DK Jungle','Toy Field']}
 for w,name in [(1,'walk'),(0,'pitch')]:
@@ -62,7 +68,7 @@ def win_from(inn,half,diff,outs,bases,name,mean):
     if t>=0: adj=t*sum(p[k]*(v[k+2]-v[k+1]) for k in range(K))
     else: adj=-t*sum(p[k]*(v[k]-v[k+1]) for k in range(1,K))/max(1e-6,1-p[0])
     return min(0.999,max(0.001,base+adj))
-X=feats(D.assign(skill=0.0))
+X=feats(D)
 def pred(name,X):
     m=out[name]; Xv=X[m['cols']].values
     return np.maximum(0,Xv@np.array(m['runs_b'])+m['runs_a'])
@@ -73,7 +79,7 @@ D['d_runs']=rw-rp; D['d_win']=(ww-wp)*100
 D['first_open']=np.where(D.bases%2==0,'1st open','1st taken')
 t=D.groupby(['outs','bases']).agg(PA=('d_runs','size'),walked=('walk','mean'),runs=('d_runs','mean'),win=('d_win','mean')).round(3)
 print(t.to_string())
-print(D.groupby('tier')[['d_runs','d_win']].mean().round(3))
+print(D.groupby(['bl','pl'])[['d_runs','d_win']].mean().round(3).unstack()); print(D.groupby('bst')[['d_runs','d_win']].mean().round(3)); print(D.groupby('fst')[['d_runs','d_win']].mean().round(3)); print(D.groupby(['ncap','bst'])[['d_runs','d_win']].mean().round(3).unstack(0))
 print(D.groupby('nx')[['d_runs','d_win']].mean().round(3).sort_values('d_runs'))
 print('share of PAs where walk is better (runs):',(D.d_runs<0).mean().round(3),'(win):',(D.d_win<0).mean().round(3))
 D[['outs','bases','tier','nx','d_runs','d_win','inn','diff']].to_csv(F+'pred.csv',index=False)
@@ -86,12 +92,13 @@ print('situations',len(S))
 # ALL real situations (Dec 21) for Daily + Unlimited Play, compact columnar
 A=D.copy(); A['tier']=A.tier.astype(str); A['nx']=A.nx.astype(str)
 NX=sorted(A.nx.unique()); TI=['top','good','mixed','newer']
-cols=['capt','inn','half_inning','diff','outs','bases','chem','nx','stadium_id','tier','walk','res','rte']
+cols=['capt','inn','half_inning','diff','outs','bases','chem','nx','stadium_id','tier','walk','res','rte','bl','pl','bst','fst','ncap']
+A['bl']=A.bl.map({t:i for i,t in enumerate(LV)}); A['pl']=A.pl.map({t:i for i,t in enumerate(LV)})
 A['nx']=A.nx.map({n:i for i,n in enumerate(NX)}); A['tier']=A.tier.map({t:i for i,t in enumerate(TI)})
 A['rte']=A.rte.astype(int)
 CH=sorted(set(pd.concat([A.c1,A.c2,A.c3]).dropna()))
 for c in ['c1','c2','c3']: A[c]=A[c].map({n:i for i,n in enumerate(CH)}).fillna(-1)
 cols=cols+['c1','c2','c3']
-out={'cols':cols,'nx':NX,'tier':TI,'chars':CH,'rows':A[cols].astype(int).values.tolist()}
+out={'cols':cols,'nx':NX,'tier':TI,'lv':LV,'chars':CH,'rows':A[cols].astype(int).values.tolist()}
 json.dump(out,open(F+'site_spots.json','w'),separators=(',',':'))
 print('all spots',len(A))
